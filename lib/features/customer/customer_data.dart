@@ -120,7 +120,7 @@ class CustomerData {
   static Future<List<Map<String, dynamic>>> activity() async {
     if (supabase.auth.currentUser == null) return [];
     final rows = await supabase.from('orders')
-        .select('id,order_number,vendor_id,customer_name,items,total,delivery_fee,status,payment_status,created_at,delivery_address')
+        .select('id,order_number,vendor_id,customer_name,items,total,delivery_fee,discount_amount,refunded_amount,is_partially_refunded,status,payment_status,created_at,delivered_at,delivery_address')
         .eq('customer_id', userId).order('created_at', ascending: false).limit(50);
     return List<Map<String, dynamic>>.from(rows);
   }
