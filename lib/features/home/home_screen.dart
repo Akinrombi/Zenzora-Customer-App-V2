@@ -3,7 +3,6 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:url_launcher/url_launcher.dart';
 import '../customer/customer_data.dart';
 import '../../shared/widgets/premium_motion.dart';
-import '../../shared/widgets/premium_motion.dart';
 import '../../theme/zenzora_theme.dart';
 
 const foodFallback='https://images.unsplash.com/photo-1565299624946-b28f40a0ae38?w=1000&q=85';
@@ -38,7 +37,7 @@ class _HomeTabState extends State<HomeTab>{
  late Future<List<CustomerStore>> stores;late Future<String?> name;
  @override void initState(){super.initState();stores=CustomerData.stores();name=CustomerData.customerName();}
  @override Widget build(BuildContext context)=>RefreshIndicator(onRefresh:()async{setState(()=>stores=CustomerData.stores());await stores;},child:ListView(padding:const EdgeInsets.all(18),children:[
-  Row(children:[const Text('Zenzora',style:TextStyle(fontSize:24,fontWeight:FontWeight.w900)),const Spacer(),const Icon(Icons.location_on,color:ZenzoraTheme.green),const Text('Lagos'),IconButton(onPressed:()=>Navigator.push(context,MaterialPageRoute(builder:(_)=>const CartScreen())),icon:const Icon(Icons.shopping_bag_outlined))]),
+  Row(children:[const Text('Zenzora',style:TextStyle(fontSize:24,fontWeight:FontWeight.w900)),const Spacer(),const Icon(Icons.location_on,color:ZenzoraTheme.green),const Text('Lagos'),_CartButton(onTap:()=>Navigator.push(context,MaterialPageRoute(builder:(_)=>const CartScreen())))]),
   const SizedBox(height:20),
   FutureBuilder<String?>(future:name,builder:(c,s)=>Text(s.data==null?'Hello there 👋':'Hello, ${s.data} 👋',style:const TextStyle(fontSize:27,fontWeight:FontWeight.w900))),
   const Text('What would you like today?',style:TextStyle(color:ZenzoraTheme.muted)),
@@ -168,3 +167,11 @@ class EditProfileScreen extends StatefulWidget{const EditProfileScreen({super.ke
 class _EditProfileScreenState extends State<EditProfileScreen>{final n=TextEditingController(),p=TextEditingController();@override void initState(){super.initState();CustomerData.profile().then((x){n.text=x?['full_name']??'';p.text=x?['phone']??'';});}@override Widget build(BuildContext context)=>Scaffold(appBar:AppBar(title:const Text('My Profile')),body:ListView(padding:const EdgeInsets.all(20),children:[TextField(controller:n,decoration:const InputDecoration(labelText:'Full name')),TextField(controller:p,decoration:const InputDecoration(labelText:'Phone')),FilledButton(onPressed:()async{await supabase.from('customer_profiles').upsert({'id':CustomerData.userId,'full_name':n.text.trim(),'phone':p.text.trim(),'email':supabase.auth.currentUser?.email},onConflict:'id');if(context.mounted)ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('Profile saved')));},child:const Text('Save'))]));}
 
 class AddressScreen extends StatelessWidget{const AddressScreen({super.key});@override Widget build(BuildContext context)=>Scaffold(appBar:AppBar(title:const Text('My Addresses')),body:FutureBuilder<List<Map<String,dynamic>>>(future:CustomerData.addresses(),builder:(c,s){final rows=s.data??[];if(rows.isEmpty)return const Center(child:Text('No saved addresses. Add a map-pinned address from the customer web app.'));return ListView(children:rows.map((a)=>ListTile(title:Text(a['label']??'Address'),subtitle:Text(a['address']),leading:const Icon(Icons.location_on,color:ZenzoraTheme.green))).toList());}));}
+
+class _CartButton extends StatelessWidget{
+ const _CartButton({required this.onTap});final VoidCallback onTap;
+ @override Widget build(BuildContext context)=>Stack(clipBehavior:Clip.none,children:[
+  IconButton(onPressed:onTap,icon:const Icon(Icons.shopping_bag_outlined)),
+  if(CustomerCart.instance.count>0)Positioned(right:0,top:0,child:PopInBadge(count:CustomerCart.instance.count)),
+ ]);
+}
