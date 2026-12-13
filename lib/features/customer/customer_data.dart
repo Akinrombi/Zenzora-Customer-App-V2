@@ -12,14 +12,16 @@ class CustomerStore {
   String get type => (data['store_type'] ?? 'restaurant').toString();
   bool get open => data['is_open'] == true && data['accepting_orders'] == true;
   String? get image {
-    final logo = data['store_logo_url']?.toString();
-    if (logo != null && logo.startsWith('http')) return logo;
     for (final item in items) {
       final url = item['image_url']?.toString();
       if (url != null && url.startsWith('http')) return url;
     }
+    final logo = data['store_logo_url']?.toString();
+    if (logo != null && logo.startsWith('http')) return logo;
     return null;
   }
+  double? get rating => double.tryParse(data['rating']?.toString() ?? '');
+  int get ratingCount => int.tryParse(data['rating_count']?.toString() ?? '') ?? 0;
 }
 
 class CustomerData {
@@ -69,6 +71,24 @@ class CustomerData {
           (existing.image != null ? 1000 : 0) + existing.items.length;
       if (existing == null || score > oldScore) unique[key] = candidate;
     }
+    try {
+      final reviews = await supabase.from('customer_reviews')
+          .select('vendor_id,rating').inFilter('vendor_id', ids);
+      final sums = <String, double>{};
+      final counts = <String, int>{};
+      for (final row in reviews) {
+        final id = row['vendor_id'].toString();
+        sums[id] = (sums[id] ?? 0) + (double.tryParse(row['rating'].toString()) ?? 0);
+        counts[id] = (counts[id] ?? 0) + 1;
+      }
+      for (final store in unique.values) {
+        final id = store.id;
+        if ((counts[id] ?? 0) > 0) {
+          store.data['rating'] = (sums[id]! / counts[id]!).toStringAsFixed(1);
+          store.data['rating_count'] = counts[id];
+        }
+      }
+    } catch (_) {}
     final result = unique.values.toList();
     if (type != null && type != 'all') {
       result.removeWhere((s) => type == 'food'
