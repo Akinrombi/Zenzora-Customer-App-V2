@@ -46,7 +46,7 @@ class _SignInScreenState extends State<SignInScreen>{
    if(createAccount)...[TextField(controller:fullName,textCapitalization:TextCapitalization.words,decoration:const InputDecoration(labelText:'Full name')),const SizedBox(height:12),TextField(controller:phone,keyboardType:TextInputType.phone,decoration:const InputDecoration(labelText:'Phone number')),const SizedBox(height:12)],
    TextField(controller:email,keyboardType:TextInputType.emailAddress,autofillHints:const[AutofillHints.email],decoration:const InputDecoration(labelText:'Email address',prefixIcon:Icon(Icons.email_outlined))),
    const SizedBox(height:12),TextField(controller:password,obscureText:!showPassword,onSubmitted:(_)=>busy?null:submit(),decoration:InputDecoration(labelText:'Password',prefixIcon:const Icon(Icons.lock_outline),suffixIcon:IconButton(onPressed:()=>setState(()=>showPassword=!showPassword),icon:Icon(showPassword?Icons.visibility_off:Icons.visibility)))),
-  ])),
+  ]))))));
   Align(alignment:Alignment.centerRight,child:TextButton(onPressed:busy?null:forgot,child:const Text('Forgot password?'))),
   if(message!=null)Text(message!,style:const TextStyle(color:ZenzoraTheme.danger,fontWeight:FontWeight.w600)),
   const SizedBox(height:8),SizedBox(height:54,child:FilledButton(onPressed:busy?null:submit,child:busy?const SizedBox(width:22,height:22,child:CircularProgressIndicator(strokeWidth:2,color:Colors.white)):Text(createAccount?'Create account':'Sign in'))),
