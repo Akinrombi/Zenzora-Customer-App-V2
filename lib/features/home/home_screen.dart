@@ -99,7 +99,31 @@ class VendorScreen extends StatelessWidget{
  @override Widget build(BuildContext context)=>Scaffold(appBar:AppBar(title:Text(store.name),actions:[IconButton(onPressed:()=>Navigator.push(context,MaterialPageRoute(builder:(_)=>const CartScreen())),icon:const Icon(Icons.shopping_bag_outlined))]),body:ListView(padding:const EdgeInsets.only(bottom:24),children:[
   Image.network(store.image??foodFallback,height:210,fit:BoxFit.cover,errorBuilder:(_,__,___)=>Image.network(foodFallback,height:210,fit:BoxFit.cover)),
   Padding(padding:const EdgeInsets.all(18),child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[Text(store.name,style:const TextStyle(fontSize:24,fontWeight:FontWeight.w900)),Text(store.address,style:const TextStyle(color:ZenzoraTheme.muted)),const SizedBox(height:18),const Text('Menu',style:TextStyle(fontSize:20,fontWeight:FontWeight.w900)),
-   for(final item in store.items)ListTile(contentPadding:EdgeInsets.zero,leading:ClipRRect(borderRadius:BorderRadius.circular(10),child:Image.network((item['image_url']??foodFallback).toString(),width:72,height:72,fit:BoxFit.cover,errorBuilder:(_,__,___)=>Image.network(foodFallback,width:72,height:72,fit:BoxFit.cover))),title:Text(item['name'].toString(),style:const TextStyle(fontWeight:FontWeight.w800)),subtitle:Text(ngn(item['price'])),trailing:FilledButton(onPressed:store.open?(){try{CustomerCart.instance.add(item,store.id,store.name);ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('Added to basket')));}catch(e){ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text(e.toString())));}},child:const Text('ADD'))),
+    for(final item in store.items)
+      ListTile(
+        contentPadding: EdgeInsets.zero,
+        leading: ClipRRect(
+          borderRadius: BorderRadius.circular(10),
+          child: Image.network(
+            (item['image_url'] ?? foodFallback).toString(),
+            width: 72, height: 72, fit: BoxFit.cover,
+            errorBuilder: (_, __, ___) => Image.network(foodFallback, width: 72, height: 72, fit: BoxFit.cover),
+          ),
+        ),
+        title: Text(item['name'].toString(), style: const TextStyle(fontWeight: FontWeight.w800)),
+        subtitle: Text(ngn(item['price'])),
+        trailing: FilledButton(
+          onPressed: store.open ? () {
+            try {
+              CustomerCart.instance.add(item, store.id, store.name);
+              ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Added to basket')));
+            } catch (e) {
+              ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(e.toString())));
+            }
+          } : null,
+          child: const Text('ADD'),
+        ),
+      ),
   ]))
  ]));
 }
@@ -118,7 +142,22 @@ class _CheckoutScreenState extends State<CheckoutScreen>{
  @override void initState(){super.initState();addresses=CustomerData.addresses();}
  Future<void> submit()async{
   final rows=await addresses;final a=rows.firstWhere((x)=>x['id'].toString()==selected,orElse:()=>{});
-  if(a.isEmpty){ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('Add and select a saved delivery address first.')));return;}
+  FutureBuilder<List<Map<String,dynamic>>>(
+    future: addresses,
+    builder: (c, s) {
+      final rows = s.data ?? [];
+      if (s.connectionState == ConnectionState.waiting) return const LinearProgressIndicator();
+      if (rows.isEmpty) return const Text('No saved address. Add one with a map pin in your customer account first.');
+      selected ??= rows.first['id'].toString();
+      return Column(children: rows.map((a) => RadioListTile<String>(
+        value: a['id'].toString(),
+        groupValue: selected,
+        title: Text(a['label'] ?? 'Address'),
+        subtitle: Text(a['address']),
+        onChanged: (v) => setState(() => selected = v),
+      )).toList());
+    },
+  ),
   if(a['lat']==null||a['lng']==null){ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('This saved address needs a map pin.')));return;}
   setState(()=>busy=true);
   try{
@@ -209,4 +248,16 @@ class _AddressScreenState extends State<AddressScreen>{
    if(v=='default'){await supabase.from('customer_addresses').update({'is_default':false}).eq('customer_id',CustomerData.userId);await supabase.from('customer_addresses').update({'is_default':true}).eq('id',a['id']).eq('customer_id',CustomerData.userId);await reload();}
   },itemBuilder:(_)=>const [PopupMenuItem(value:'edit',child:Text('Edit')),PopupMenuItem(value:'default',child:Text('Make default')),PopupMenuItem(value:'delete',child:Text('Delete'))]))).toList());
  }));
+}
+
+
+class _CartButton extends StatelessWidget {
+  const _CartButton({required this.onTap});
+  final VoidCallback onTap;
+  @override
+  Widget build(BuildContext context) => Stack(clipBehavior: Clip.none, children: [
+    IconButton(onPressed: onTap, icon: const Icon(Icons.shopping_bag_outlined)),
+    if (CustomerCart.instance.count > 0)
+      Positioned(right: 0, top: 0, child: PopInBadge(count: CustomerCart.instance.count)),
+  ]);
 }
