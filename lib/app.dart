@@ -43,7 +43,8 @@ class _ZenzoraAppState extends State<ZenzoraApp>{
     response=await client.functions.invoke('ride-payment',body:{'action':'verify','ride_request_id':rideId,'reference':reference});
    }else{return;}
    final data=response.data;
-   final success=response.status<400&&(data is Map?data['success']==true:true);\n   if(success&&type=='order')CustomerCart.instance.clear();
+   final success=response.status<400&&(data is Map?data['success']==true:true);
+   if(success&&type=='order')CustomerCart.instance.clear();
    zenzoraMessengerKey.currentState?.showSnackBar(SnackBar(
     backgroundColor:success?ZenzoraTheme.green:ZenzoraTheme.danger,
     content:Text(success?'Payment confirmed successfully.':(data is Map?(data['error']??'Payment verification is pending.').toString():'Payment verification is pending.')),
