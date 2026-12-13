@@ -11,7 +11,7 @@ class ZenzoraApp extends StatelessWidget{
   home:AuthGate(backendReady:backendReady),
   builder:(context,child)=>Stack(fit:StackFit.expand,children:[
    child??const SizedBox.shrink(),
-   ValueListenableBuilder<String?>(valueListenable:errorState,builder:(context,error,_)=>error==null?const SizedBox.shrink():_DiagnosticOverlay(error:error,onClose:()=>errorState is ValueNotifier<String?>?(errorState as ValueNotifier<String?>).value=null:null)),
+   ValueListenableBuilder<String?>(valueListenable:errorState,builder:(context,error,_)=>error==null?const SizedBox.shrink():_DiagnosticOverlay(error:error,onClose:(){if(errorState is ValueNotifier<String?>){(errorState as ValueNotifier<String?>).value=null;}})),
   ]),
  );
 }
