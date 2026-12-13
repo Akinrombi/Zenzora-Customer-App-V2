@@ -142,6 +142,7 @@ class _CheckoutScreenState extends State<CheckoutScreen>{
  @override void initState(){super.initState();addresses=CustomerData.addresses();}
  Future<void> submit() async {
     final rows = await addresses;
+    if (!mounted) return;
     final a = rows.firstWhere((x) => x['id'].toString() == selected, orElse: () => {});
     if (a.isEmpty) {
       ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Add and select a saved delivery address first.')));
@@ -259,6 +260,7 @@ class _AddressScreenState extends State<AddressScreen>{
    TextField(controller:lng,keyboardType:TextInputType.number,decoration:const InputDecoration(labelText:'Map longitude')),
    const SizedBox(height:8),const Text('Add the map coordinates for accurate delivery pricing.',style:TextStyle(color:ZenzoraTheme.muted,fontSize:12)),
   ])),actions:[TextButton(onPressed:()=>Navigator.pop(ctx,false),child:const Text('Cancel')),FilledButton(onPressed:()=>Navigator.pop(ctx,true),child:const Text('Save'))]));
+  if (!mounted) return;
   if(ok==true){
    final x=double.tryParse(lat.text),y=double.tryParse(lng.text);
    if(label.text.trim().isEmpty||address.text.trim().isEmpty||x==null||y==null||x.abs()>90||y.abs()>180){
@@ -278,7 +280,7 @@ class _AddressScreenState extends State<AddressScreen>{
   final rows=s.data??[];
   if(rows.isEmpty)return const Center(child:Text('Add your first delivery address and map coordinates.'));
   return ListView(children:rows.map((a)=>ListTile(leading:const Icon(Icons.location_on,color:ZenzoraTheme.green),title:Text(a['label']??'Address'),subtitle:Text(a['address']),onTap:()=>editor(row:a),trailing:PopupMenuButton<String>(onSelected:(v)async{
-   if(v=='edit')await editor(row:a);
+   if(v=='edit'){await editor(row:a);}
    if(v=='delete'){await supabase.from('customer_addresses').delete().eq('id',a['id']).eq('customer_id',CustomerData.userId);await reload();}
    if(v=='default'){await supabase.from('customer_addresses').update({'is_default':false}).eq('customer_id',CustomerData.userId);await supabase.from('customer_addresses').update({'is_default':true}).eq('id',a['id']).eq('customer_id',CustomerData.userId);await reload();}
   },itemBuilder:(_)=>const [PopupMenuItem(value:'edit',child:Text('Edit')),PopupMenuItem(value:'default',child:Text('Make default')),PopupMenuItem(value:'delete',child:Text('Delete'))]))).toList());
