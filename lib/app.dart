@@ -5,6 +5,7 @@ import 'package:flutter/services.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'features/auth/auth_gate.dart';
 import 'theme/zenzora_theme.dart';
+import 'features/customer/customer_data.dart';
 
 final zenzoraMessengerKey=GlobalKey<ScaffoldMessengerState>();
 
@@ -42,7 +43,7 @@ class _ZenzoraAppState extends State<ZenzoraApp>{
     response=await client.functions.invoke('ride-payment',body:{'action':'verify','ride_request_id':rideId,'reference':reference});
    }else{return;}
    final data=response.data;
-   final success=response.status<400&&(data is Map?data['success']==true:true);
+   final success=response.status<400&&(data is Map?data['success']==true:true);\n   if(success&&type=='order')CustomerCart.instance.clear();
    zenzoraMessengerKey.currentState?.showSnackBar(SnackBar(
     backgroundColor:success?ZenzoraTheme.green:ZenzoraTheme.danger,
     content:Text(success?'Payment confirmed successfully.':(data is Map?(data['error']??'Payment verification is pending.').toString():'Payment verification is pending.')),
