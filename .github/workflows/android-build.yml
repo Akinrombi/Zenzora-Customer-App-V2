@@ -1,7 +1,7 @@
 name: Android build
 on:
   push:
-    branches: [main]
+    branches: [main, customer-app-real-build]
   pull_request:
     branches: [main]
   workflow_dispatch:
@@ -18,7 +18,7 @@ jobs:
         run: flutter create --platforms=android --org com.zenzora --project-name customer .
       - name: Set Android app label
         run: sed -i 's/android:label="customer"/android:label="Zenzora"/' android/app/src/main/AndroidManifest.xml
-      - name: Install packages
+      - name: Configure native OAuth callback\n        run: |\n          python3 - <<'PY'\n          from pathlib import Path\n          p = Path('android/app/src/main/AndroidManifest.xml')\n          s = p.read_text()\n          callback = '''<intent-filter>\n                  <action android:name=\"android.intent.action.VIEW\" />\n                  <category android:name=\"android.intent.category.DEFAULT\" />\n                  <category android:name=\"android.intent.category.BROWSABLE\" />\n                  <data android:scheme=\"com.zenzora.customer\" android:host=\"login-callback\" />\n                </intent-filter>'''\n          s = s.replace('</activity>', callback + '\\n            </activity>')\n          p.write_text(s)\n          PY\n      - name: Install packages
         run: flutter pub get
       - name: Analyze
         run: flutter analyze
