@@ -181,7 +181,22 @@ class _CheckoutScreenState extends State<CheckoutScreen>{
  }
  @override Widget build(BuildContext context)=>Scaffold(appBar:AppBar(title:const Text('Checkout')),body:ListView(padding:const EdgeInsets.all(18),children:[
   const Text('Delivery address',style:TextStyle(fontSize:18,fontWeight:FontWeight.w900)),
-  FutureBuilder<List<Map<String,dynamic>>>(future:addresses,builder:(c,s){final rows=s.data??[];if(s.connectionState==ConnectionState.waiting)return const LinearProgressIndicator();if(rows.isEmpty)return const Text('No saved address. Add one with a map pin in your customer account first.');selected??=rows.first['id'].toString();return Column(children:rows.map((a)=>RadioListTile<String>(value:a['id'].toString(),groupValue:selected,title:Text(a['label']??'Address'),subtitle:Text(a['address']),onChanged:(v)=>setState(()=>selected=v)).toList());}),
+  FutureBuilder<List<Map<String,dynamic>>>(
+    future: addresses,
+    builder: (c, s) {
+      final rows = s.data ?? [];
+      if (s.connectionState == ConnectionState.waiting) return const LinearProgressIndicator();
+      if (rows.isEmpty) return const Text('No saved address. Add one with a map pin in your customer account first.');
+      selected ??= rows.first['id'].toString();
+      return Column(children: rows.map((a) => RadioListTile<String>(
+        value: a['id'].toString(),
+        groupValue: selected,
+        title: Text(a['label'] ?? 'Address'),
+        subtitle: Text(a['address']),
+        onChanged: (v) => setState(() => selected = v),
+      )).toList());
+    },
+  ),
   const SizedBox(height:16),const Text('Payment method',style:TextStyle(fontSize:18,fontWeight:FontWeight.w900)),
   for(final x in {'paystack':'Paystack','wallet':'Zenzora Wallet','pay_on_delivery':'Cash on delivery'}.entries)RadioListTile<String>(value:x.key,groupValue:method,title:Text(x.value),onChanged:(v)=>setState(()=>method=v!)),
   FilledButton(onPressed:busy?null:submit,child:busy?const CircularProgressIndicator(color:Colors.white):const Text('Place Order')),
