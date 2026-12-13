@@ -22,7 +22,7 @@ class _ZenzoraAppState extends State<ZenzoraApp>{
   _links=AppLinks();
   if(widget.backendReady){
    _subscription=_links.uriLinkStream.listen(_handlePaymentLink,onError:(Object e)=>debugPrint('Deep link error: $e'));
-   _links.getInitialLink().then((uri){if(uri!=null)_handlePaymentLink(uri);}).catchError((Object e)=>debugPrint('Initial link error: $e'));
+   _links.getInitialLink().then((uri){if(uri!=null)_handlePaymentLink(uri);}).catchError((Object e){debugPrint('Initial link error: $e');return null;});
   }
  }
  Future<void> _handlePaymentLink(Uri uri)async{
