@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:url_launcher/url_launcher.dart';
 import '../customer/customer_data.dart';
+import '../../shared/widgets/premium_motion.dart';
 import '../../theme/zenzora_theme.dart';
 
 const foodFallback='https://images.unsplash.com/photo-1565299624946-b28f40a0ae38?w=1000&q=85';
@@ -115,8 +116,8 @@ class _CheckoutScreenState extends State<CheckoutScreen>{
  late Future<List<Map<String,dynamic>>> addresses;String? selected;String method='paystack';bool busy=false;
  @override void initState(){super.initState();addresses=CustomerData.addresses();}
  Future<void> submit()async{
-  final rows=await addresses;final a=rows.where((x)=>x['id'].toString()==selected).firstOrNull;
-  if(a==null){ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('Add and select a saved delivery address first.')));return;}
+  final rows=await addresses;final a=rows.firstWhere((x)=>x['id'].toString()==selected,orElse:()=>{});
+  if(a.isEmpty){ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('Add and select a saved delivery address first.')));return;}
   if(a['lat']==null||a['lng']==null){ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('This saved address needs a map pin.')));return;}
   setState(()=>busy=true);
   try{
