@@ -3,7 +3,7 @@ import 'package:zenzora_customer/app.dart';
 
 void main() {
   testWidgets('app renders safely when backend is not configured', (tester) async {
-    await tester.pumpWidget(const ZenzoraApp(backendReady: false));
+    await tester.pumpWidget(ZenzoraApp(backendReady: false, errorState: ValueNotifier<String?>(null)));
     expect(find.text('Good food. Easy living.'), findsOneWidget);
     expect(find.text('Sign in'), findsOneWidget);
   });
