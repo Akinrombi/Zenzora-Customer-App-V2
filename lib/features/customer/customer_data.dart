@@ -114,7 +114,7 @@ class CustomerData {
   static Future<Map<String, dynamic>?> wallet() async {
     if (supabase.auth.currentUser == null) return null;
     return supabase.from('customer_wallets').select('balance')
-        .eq('user_id', userId).maybeSingle();
+        .eq('customer_id', userId).maybeSingle();
   }
 
   static Future<List<Map<String, dynamic>>> activity() async {
