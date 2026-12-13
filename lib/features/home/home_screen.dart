@@ -140,46 +140,66 @@ class CheckoutScreen extends StatefulWidget{const CheckoutScreen({super.key});@o
 class _CheckoutScreenState extends State<CheckoutScreen>{
  late Future<List<Map<String,dynamic>>> addresses;String? selected;String method='paystack';bool busy=false;
  @override void initState(){super.initState();addresses=CustomerData.addresses();}
- Future<void> submit()async{
-  final rows=await addresses;final a=rows.firstWhere((x)=>x['id'].toString()==selected,orElse:()=>{});
-  FutureBuilder<List<Map<String,dynamic>>>(
-    future: addresses,
-    builder: (c, s) {
-      final rows = s.data ?? [];
-      if (s.connectionState == ConnectionState.waiting) return const LinearProgressIndicator();
-      if (rows.isEmpty) return const Text('No saved address. Add one with a map pin in your customer account first.');
-      selected ??= rows.first['id'].toString();
-      return Column(children: rows.map((a) => RadioListTile<String>(
-        value: a['id'].toString(),
-        groupValue: selected,
-        title: Text(a['label'] ?? 'Address'),
-        subtitle: Text(a['address']),
-        onChanged: (v) => setState(() => selected = v),
-      )).toList());
-    },
-  ),
-  if(a['lat']==null||a['lng']==null){ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('This saved address needs a map pin.')));return;}
-  setState(()=>busy=true);
-  try{
-   final user=supabase.auth.currentUser;if(user==null)throw Exception('Sign in before placing an order.');final p=await CustomerData.profile();
-   final name=(p?['full_name']??user.userMetadata?['full_name']??'').toString(),phone=(p?['phone']??'').toString();
-   if(name.isEmpty||phone.isEmpty)throw Exception('Complete your name and phone in Profile first.');
-   final cart=CustomerCart.instance;
-   final r=await supabase.functions.invoke('create-customer-order',body:{'vendor_id':cart.vendorId,'items':cart.lines.map((l)=>{'menu_item_id':l.item['id'],'quantity':l.quantity}).toList(),'delivery_address':a['address'],'customer_name':name,'customer_phone':phone,'payment_method':method,'delivery_lat':a['lat'],'delivery_lng':a['lng']});
-   final d=Map<String,dynamic>.from(r.data);if(r.status>=400||d['error']!=null)throw Exception(d['error']??'Order could not be created.');
-   final order=d['order_id'].toString();
-   if(method=='paystack'){
-    final init=await supabase.functions.invoke('paystack-initialize',body:{'order_id':order,'platform':'native'});final pay=Map<String,dynamic>.from(init.data);
-    if(init.status>=400)throw Exception(pay['error']??'Paystack could not start.');
-    await launchUrl(Uri.parse(pay['authorization_url']),mode:LaunchMode.externalApplication);
-    if(mounted)ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('Complete payment in your browser. Zenzora will verify it when you return.')));
-    return;
-   }
-   cart.clear();if(mounted)showDialog(context:context,builder:(_)=>AlertDialog(content:Column(mainAxisSize:MainAxisSize.min,children:[const AnimatedSuccessCheck(size:86),const SizedBox(height:12),const Text('Your food don land soon!',style:TextStyle(fontSize:18,fontWeight:FontWeight.w900)),Text('Order: $order')]),actions:[TextButton(onPressed:()=>Navigator.pop(context),child:const Text('Done'))]));
-  }catch(e){if(mounted)ScaffoldMessenger.of(context).showSnackBar(SnackBar(backgroundColor:ZenzoraTheme.danger,content:Text(e.toString())));}
-  finally{if(mounted)setState(()=>busy=false);}
- }
- @override Widget build(BuildContext context)=>Scaffold(appBar:AppBar(title:const Text('Checkout')),body:ListView(padding:const EdgeInsets.all(18),children:[
+ Future<void> submit() async {
+    final rows = await addresses;
+    final a = rows.firstWhere((x) => x['id'].toString() == selected, orElse: () => {});
+    if (a.isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Add and select a saved delivery address first.')));
+      return;
+    }
+    if (a['lat'] == null || a['lng'] == null) {
+      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('This saved address needs a map pin.')));
+      return;
+    }
+    setState(() => busy = true);
+    try {
+      final user = supabase.auth.currentUser;
+      if (user == null) throw Exception('Sign in before placing an order.');
+      final profile = await CustomerData.profile();
+      final customerName = (profile?['full_name'] ?? user.userMetadata?['full_name'] ?? '').toString();
+      final customerPhone = (profile?['phone'] ?? '').toString();
+      if (customerName.isEmpty || customerPhone.isEmpty) throw Exception('Complete your name and phone in Profile first.');
+      final cart = CustomerCart.instance;
+      final response = await supabase.functions.invoke('create-customer-order', body: {
+        'vendor_id': cart.vendorId,
+        'items': cart.lines.map((line) => {'menu_item_id': line.item['id'], 'quantity': line.quantity}).toList(),
+        'delivery_address': a['address'],
+        'customer_name': customerName,
+        'customer_phone': customerPhone,
+        'payment_method': method,
+        'delivery_lat': a['lat'],
+        'delivery_lng': a['lng'],
+      });
+      final data = Map<String, dynamic>.from(response.data);
+      if (response.status >= 400 || data['error'] != null) throw Exception(data['error'] ?? 'Order could not be created.');
+      final orderId = data['order_id'].toString();
+      if (method == 'paystack') {
+        final init = await supabase.functions.invoke('paystack-initialize', body: {'order_id': orderId, 'platform': 'native'});
+        final payment = Map<String, dynamic>.from(init.data);
+        if (init.status >= 400) throw Exception(payment['error'] ?? 'Paystack could not start.');
+        await launchUrl(Uri.parse(payment['authorization_url']), mode: LaunchMode.externalApplication);
+        if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Complete payment in your browser. Zenzora will verify it when you return.')));
+        return;
+      }
+      cart.clear();
+      if (mounted) {
+        await showDialog(context: context, builder: (_) => AlertDialog(
+          content: Column(mainAxisSize: MainAxisSize.min, children: [
+            const AnimatedSuccessCheck(size: 86),
+            const SizedBox(height: 12),
+            const Text('Your food don land soon!', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w900)),
+            Text('Order: $orderId'),
+          ]),
+          actions: [TextButton(onPressed: () => Navigator.pop(context), child: const Text('Done'))],
+        ));
+      }
+    } catch (error) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(backgroundColor: ZenzoraTheme.danger, content: Text(error.toString())));
+    } finally {
+      if (mounted) setState(() => busy = false);
+    }
+  }
+  @override Widget build(BuildContext context)=>Scaffold(appBar:AppBar(title:const Text('Checkout')),body:ListView(padding:const EdgeInsets.all(18),children:[
   const Text('Delivery address',style:TextStyle(fontSize:18,fontWeight:FontWeight.w900)),
   FutureBuilder<List<Map<String,dynamic>>>(
     future: addresses,
