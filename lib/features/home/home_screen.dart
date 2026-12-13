@@ -128,7 +128,7 @@ class _VendorScreenState extends State<VendorScreen> with SingleTickerProviderSt
       ListView(children:[ListTile(leading:const Icon(Icons.location_on_outlined),title:const Text('Address'),subtitle:Text(store.address)),ListTile(leading:const Icon(Icons.storefront_outlined),title:const Text('Store status'),subtitle:Text(store.open?'Accepting orders':'Not accepting orders')),const ListTile(leading:Icon(Icons.delivery_dining_outlined),title:Text('Delivery fee'),subtitle:Text('Calculated at checkout from your delivery address.'))]),
      ])),
     ])),
-    if(CustomerCart.instance.count>0)SafeArea(top:false,child:Padding(padding:const EdgeInsets.all(12),child(SizedBox(width:double.infinity,child:FilledButton(onPressed:()=>Navigator.push(context,MaterialPageRoute(builder:(_)=>const CartScreen())),child:Text('View Cart • '+CustomerCart.instance.count.toString()+' items • '+ngn(CustomerCart.instance.subtotal))))))),
+    if(CustomerCart.instance.count>0)SafeArea(top:false,child:Padding(padding:const EdgeInsets.all(12),child: SizedBox(width:double.infinity,child:FilledButton(onPressed:()=>Navigator.push(context,MaterialPageRoute(builder:(_)=>const CartScreen())),child:Text('View Cart • '+CustomerCart.instance.count.toString()+' items • '+ngn(CustomerCart.instance.subtotal))))))),
    ]));
  }
 }
@@ -145,7 +145,7 @@ class _CartScreenState extends State<CartScreen>{
  trailing:Row(mainAxisSize:MainAxisSize.min,children:[IconButton(onPressed:()=>setState(()=>cart.change(line,-1)),icon:const Icon(Icons.remove_circle_outline)),Text(line.quantity.toString()),IconButton(onPressed:()=>setState(()=>cart.change(line,1)),icon:const Icon(Icons.add_circle_outline,color:ZenzoraTheme.green))]))),
  const Divider(),ListTile(title:const Text('Subtotal'),trailing:Text(ngn(cart.subtotal),style:const TextStyle(fontWeight:FontWeight.w900))),const ListTile(title:Text('Delivery fee'),trailing:Text('At checkout')),
  ])),
- SafeArea(top:false,child:Padding(padding:const EdgeInsets.all(16),child(SizedBox(width:double.infinity,child:FilledButton(onPressed:()=>Navigator.push(context,MaterialPageRoute(builder:(_)=>const CheckoutScreen())),child:const Text('Continue to Checkout')))))),
+ SafeArea(top:false,child:Padding(padding:const EdgeInsets.all(16),child: SizedBox(width:double.infinity,child:FilledButton(onPressed:()=>Navigator.push(context,MaterialPageRoute(builder:(_)=>const CheckoutScreen())),child:const Text('Continue to Checkout')))))),
  ]));}
 }
 
