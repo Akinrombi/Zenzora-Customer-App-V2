@@ -15,7 +15,9 @@ jobs:
           channel: stable
           cache: true
       - name: Generate Android platform project
-        run: flutter create --platforms=android --org com.zenzora --project-name zenzora_customer .
+        run: flutter create --platforms=android --org com.zenzora --project-name customer .
+      - name: Set Android app label
+        run: sed -i 's/android:label="customer"/android:label="Zenzora"/' android/app/src/main/AndroidManifest.xml
       - name: Install packages
         run: flutter pub get
       - name: Analyze
