@@ -79,22 +79,26 @@ class CustomerData {
   }
 
   static Future<List<Map<String, dynamic>>> addresses() async {
+    if (supabase.auth.currentUser == null) return [];
     final rows = await supabase.from('customer_addresses').select()
         .eq('customer_id', userId).order('is_default', ascending: false);
     return List<Map<String, dynamic>>.from(rows);
   }
 
   static Future<Map<String, dynamic>?> profile() async {
+    if (supabase.auth.currentUser == null) return null;
     return supabase.from('customer_profiles').select()
         .eq('id', userId).maybeSingle();
   }
 
   static Future<Map<String, dynamic>?> wallet() async {
+    if (supabase.auth.currentUser == null) return null;
     return supabase.from('customer_wallets').select('balance')
         .eq('user_id', userId).maybeSingle();
   }
 
   static Future<List<Map<String, dynamic>>> activity() async {
+    if (supabase.auth.currentUser == null) return [];
     final rows = await supabase.from('orders')
         .select('id,order_number,vendor_id,customer_name,items,total,delivery_fee,status,payment_status,created_at,delivery_address')
         .eq('customer_id', userId).order('created_at', ascending: false).limit(50);
