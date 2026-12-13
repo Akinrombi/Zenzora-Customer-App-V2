@@ -33,10 +33,10 @@ class CustomerData {
           .select('full_name').eq('id', user.id).maybeSingle();
       final name = (row?['full_name'] ?? user.userMetadata?['full_name'] ?? '').toString().trim();
       if (name.isEmpty) return null;
-      return name.split(RegExp(r'\\s+')).first;
+      return name.split(RegExp(r'\s+')).first;
     } catch (_) {
       final name = (user.userMetadata?['full_name'] ?? '').toString().trim();
-      return name.isEmpty ? null : name.split(RegExp(r'\\s+')).first;
+      return name.isEmpty ? null : name.split(RegExp(r'\s+')).first;
     }
   }
 
