@@ -1,0 +1,141 @@
+import 'package:supabase_flutter/supabase_flutter.dart';
+
+final supabase = Supabase.instance.client;
+
+class CustomerStore {
+  CustomerStore(this.data, this.items);
+  final Map<String, dynamic> data;
+  final List<Map<String, dynamic>> items;
+  String get id => data['id'].toString();
+  String get name => (data['store_name'] ?? 'Zenzora store').toString();
+  String get address => (data['address'] ?? 'Address not available').toString();
+  String get type => (data['store_type'] ?? 'restaurant').toString();
+  bool get open => data['is_open'] == true && data['accepting_orders'] == true;
+  String? get image {
+    final logo = data['store_logo_url']?.toString();
+    if (logo != null && logo.startsWith('http')) return logo;
+    for (final item in items) {
+      final url = item['image_url']?.toString();
+      if (url != null && url.startsWith('http')) return url;
+    }
+    return null;
+  }
+}
+
+class CustomerData {
+  static String get userId => supabase.auth.currentUser!.id;
+
+  static Future<String?> customerName() async {
+    final user = supabase.auth.currentUser;
+    if (user == null) return null;
+    try {
+      final row = await supabase.from('customer_profiles')
+          .select('full_name').eq('id', user.id).maybeSingle();
+      final name = (row?['full_name'] ?? user.userMetadata?['full_name'] ?? '').toString().trim();
+      if (name.isEmpty) return null;
+      return name.split(RegExp(r'\\s+')).first;
+    } catch (_) {
+      final name = (user.userMetadata?['full_name'] ?? '').toString().trim();
+      return name.isEmpty ? null : name.split(RegExp(r'\\s+')).first;
+    }
+  }
+
+  static Future<List<CustomerStore>> stores({String? type}) async {
+    final rows = await supabase.from('customer_vendors')
+        .select('id,store_name,address,is_open,accepting_orders,store_logo_url,store_type')
+        .eq('accepting_orders', true)
+        .order('store_name');
+    final ids = (rows as List).map((r) => r['id'].toString()).toList();
+    if (ids.isEmpty) return [];
+    final rawItems = await supabase.from('menu_items')
+        .select('id,vendor_id,name,description,price,image_url,category,in_stock,product_type,department')
+        .inFilter('vendor_id', ids)
+        .eq('in_stock', true)
+        .order('name');
+    final items = List<Map<String, dynamic>>.from(rawItems);
+    final byVendor = <String, List<Map<String, dynamic>>>{};
+    for (final item in items) {
+      byVendor.putIfAbsent(item['vendor_id'].toString(), () => []).add(item);
+    }
+    final unique = <String, CustomerStore>{};
+    for (final raw in rows) {
+      final data = Map<String, dynamic>.from(raw);
+      final key = '${data['store_name']}'.trim().toLowerCase() + '|' +
+          '${data['address']}'.trim().toLowerCase();
+      final candidate = CustomerStore(data, byVendor[data['id'].toString()] ?? []);
+      final existing = unique[key];
+      final score = (candidate.image != null ? 1000 : 0) + candidate.items.length;
+      final oldScore = existing == null ? -1 :
+          (existing.image != null ? 1000 : 0) + existing.items.length;
+      if (existing == null || score > oldScore) unique[key] = candidate;
+    }
+    final result = unique.values.toList();
+    if (type != null && type != 'all') {
+      result.removeWhere((s) => type == 'food'
+          ? !['restaurant'].contains(s.type)
+          : !['supermarket','grocery','convenience','drinks','household'].contains(s.type));
+    }
+    return result;
+  }
+
+  static Future<List<Map<String, dynamic>>> addresses() async {
+    final rows = await supabase.from('customer_addresses').select()
+        .eq('customer_id', userId).order('is_default', ascending: false);
+    return List<Map<String, dynamic>>.from(rows);
+  }
+
+  static Future<Map<String, dynamic>?> profile() async {
+    return supabase.from('customer_profiles').select()
+        .eq('id', userId).maybeSingle();
+  }
+
+  static Future<Map<String, dynamic>?> wallet() async {
+    return supabase.from('customer_wallets').select('balance')
+        .eq('user_id', userId).maybeSingle();
+  }
+
+  static Future<List<Map<String, dynamic>>> activity() async {
+    final rows = await supabase.from('orders')
+        .select('id,order_number,vendor_id,customer_name,items,total,delivery_fee,status,payment_status,created_at,delivery_address')
+        .eq('customer_id', userId).order('created_at', ascending: false).limit(50);
+    return List<Map<String, dynamic>>.from(rows);
+  }
+}
+
+class CartLine {
+  CartLine({required this.item, this.quantity = 1});
+  final Map<String, dynamic> item;
+  int quantity;
+  double get price => double.tryParse(item['price'].toString()) ?? 0;
+  double get total => price * quantity;
+}
+
+class CustomerCart {
+  static final CustomerCart instance = CustomerCart._();
+  CustomerCart._();
+  final List<CartLine> lines = [];
+  String? vendorId;
+  String? vendorName;
+  int get count => lines.fold(0, (sum, line) => sum + line.quantity);
+  double get subtotal => lines.fold(0, (sum, line) => sum + line.total);
+  void add(Map<String, dynamic> item, String storeId, String storeName) {
+    if (vendorId != null && vendorId != storeId) {
+      throw StateError('Your basket already contains items from another store. Clear it before switching stores.');
+    }
+    vendorId = storeId;
+    vendorName = storeName;
+    final id = item['id'].toString();
+    final existing = lines.where((line) => line.item['id'].toString() == id);
+    if (existing.isNotEmpty) {
+      existing.first.quantity++;
+    } else {
+      lines.add(CartLine(item: item));
+    }
+  }
+  void change(CartLine line, int delta) {
+    line.quantity += delta;
+    if (line.quantity <= 0) lines.remove(line);
+    if (lines.isEmpty) { vendorId = null; vendorName = null; }
+  }
+  void clear() { lines.clear(); vendorId = null; vendorName = null; }
+}
