@@ -30,7 +30,13 @@ jobs:
                   <category android:name="android.intent.category.BROWSABLE" />
                   <data android:scheme="com.zenzora.customer" android:host="login-callback" />
                 </intent-filter>"""
-          s = s.replace('</activity>', callback + '\n            </activity>')
+          payment_callback = """<intent-filter>
+                  <action android:name="android.intent.action.VIEW" />
+                  <category android:name="android.intent.category.DEFAULT" />
+                  <category android:name="android.intent.category.BROWSABLE" />
+                  <data android:scheme="zenzora" android:host="payment" android:path="/callback" />
+                </intent-filter>"""
+          s = s.replace('</activity>', callback + payment_callback + '\n            </activity>')
           p.write_text(s)
           PY
       - name: Install packages
