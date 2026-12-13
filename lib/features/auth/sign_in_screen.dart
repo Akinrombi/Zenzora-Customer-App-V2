@@ -52,6 +52,6 @@ class _SignInScreenState extends State<SignInScreen>{
   const SizedBox(height:8),SizedBox(height:54,child:FilledButton(onPressed:busy?null:submit,child:busy?const SizedBox(width:22,height:22,child:CircularProgressIndicator(strokeWidth:2,color:Colors.white)):Text(createAccount?'Create account':'Sign in'))),
   TextButton(onPressed:busy?null:()=>setState(()=>createAccount=!createAccount),child:Text(createAccount?'Already have an account? Sign in':'New to Zenzora? Create account',style:const TextStyle(color:ZenzoraTheme.green,fontWeight:FontWeight.w700))),
   OutlinedButton.icon(onPressed:busy||!widget.backendReady?null:google,icon:const Icon(Icons.g_mobiledata,size:28),label:const Text('Continue with Google')),
-  TextButton(onPressed:()=>Navigator.push(context,MaterialPageRoute(builder:(_)=>const HomeScreen())),child:const Text('Continue as Guest • Browse only',style:TextStyle(color:ZenzoraTheme.muted))),
+  if(widget.backendReady)TextButton(onPressed:()=>Navigator.push(context,MaterialPageRoute(builder:(_)=>const HomeScreen())),child:const Text('Continue as Guest • Browse only',style:TextStyle(color:ZenzoraTheme.muted))),
  ])))));
 }
