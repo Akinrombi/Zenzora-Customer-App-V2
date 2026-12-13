@@ -1,17 +1,64 @@
+import 'dart:async';
+import 'package:app_links/app_links.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
 import 'features/auth/auth_gate.dart';
 import 'theme/zenzora_theme.dart';
 
-class ZenzoraApp extends StatelessWidget{
+final zenzoraMessengerKey=GlobalKey<ScaffoldMessengerState>();
+
+class ZenzoraApp extends StatefulWidget{
  const ZenzoraApp({super.key,required this.backendReady,required this.errorState});
  final bool backendReady;final ValueListenable<String?> errorState;
+ @override State<ZenzoraApp> createState()=>_ZenzoraAppState();
+}
+class _ZenzoraAppState extends State<ZenzoraApp>{
+ late final AppLinks _links;
+ StreamSubscription<Uri>? _subscription;
+ @override void initState(){
+  super.initState();
+  _links=AppLinks();
+  if(widget.backendReady){
+   _subscription=_links.uriLinkStream.listen(_handlePaymentLink,onError:(Object e)=>debugPrint('Deep link error: $e'));
+   _links.getInitialLink().then((uri){if(uri!=null)_handlePaymentLink(uri);}).catchError((Object e)=>debugPrint('Initial link error: $e'));
+  }
+ }
+ Future<void> _handlePaymentLink(Uri uri)async{
+  if(!widget.backendReady||uri.scheme!='zenzora'||uri.host!='payment'||uri.path!='/callback')return;
+  final reference=uri.queryParameters['reference']??uri.queryParameters['trxref'];
+  final type=uri.queryParameters['type'];
+  if(reference==null||reference.isEmpty)return;
+  try{
+   final client=Supabase.instance.client;
+   late final FunctionResponse response;
+   if(type=='order'){
+    response=await client.functions.invoke('paystack-verify',body:{'reference':reference});
+   }else if(type=='wallet'){
+    response=await client.functions.invoke('wallet-paystack',body:{'action':'verify','reference':reference});
+   }else if(type=='ride'){
+    final rideId=uri.queryParameters['ride_id'];
+    if(rideId==null)return;
+    response=await client.functions.invoke('ride-payment',body:{'action':'verify','ride_request_id':rideId,'reference':reference});
+   }else{return;}
+   final data=response.data;
+   final success=response.status<400&&(data is Map?data['success']==true:true);
+   zenzoraMessengerKey.currentState?.showSnackBar(SnackBar(
+    backgroundColor:success?ZenzoraTheme.green:ZenzoraTheme.danger,
+    content:Text(success?'Payment confirmed successfully.':(data is Map?(data['error']??'Payment verification is pending.').toString():'Payment verification is pending.')),
+   ));
+  }catch(e){
+   zenzoraMessengerKey.currentState?.showSnackBar(SnackBar(backgroundColor:ZenzoraTheme.danger,content:Text('Payment verification could not complete: $e')));
+  }
+ }
+ @override void dispose(){_subscription?.cancel();super.dispose();}
  @override Widget build(BuildContext context)=>MaterialApp(
   title:'Zenzora',debugShowCheckedModeBanner:false,theme:ZenzoraTheme.light,
-  home:AuthGate(backendReady:backendReady),
+  scaffoldMessengerKey:zenzoraMessengerKey,
+  home:AuthGate(backendReady:widget.backendReady),
   builder:(context,child)=>Stack(fit:StackFit.expand,children:[
    child??const SizedBox.shrink(),
-   ValueListenableBuilder<String?>(valueListenable:errorState,builder:(context,error,_)=>error==null?const SizedBox.shrink():_DiagnosticOverlay(error:error,onClose:(){if(errorState is ValueNotifier<String?>){(errorState as ValueNotifier<String?>).value=null;}})),
+   ValueListenableBuilder<String?>(valueListenable:widget.errorState,builder:(context,error,_)=>error==null?const SizedBox.shrink():_DiagnosticOverlay(error:error,onClose:(){if(widget.errorState is ValueNotifier<String?>){(widget.errorState as ValueNotifier<String?>).value=null;}})),
   ]),
  );
 }
