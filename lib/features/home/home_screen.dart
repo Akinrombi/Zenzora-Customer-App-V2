@@ -558,7 +558,7 @@ class _OrderChangeRequestSheetState extends State<OrderChangeRequestSheet>{
         final original=_missing.firstWhere((m)=>m['item_id']==option['item_id'],orElse:()=>{'name':'Item'});
         final originalName=original['name']?.toString()??'Item';
         final replacementName=replacement['name']?.toString()??'Replacement';
-        return Padding(padding:const EdgeInsets.symmetric(vertical:4),child:Text('${originalName} → ${replacementName}',style:const TextStyle(fontSize:12,fontWeight:FontWeight.w700)));
+        return Padding(padding:const EdgeInsets.symmetric(vertical:4),child:Text('$originalName → $replacementName',style:const TextStyle(fontSize:12,fontWeight:FontWeight.w700)));
        }),
       ])),
      ],
