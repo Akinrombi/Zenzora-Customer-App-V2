@@ -130,7 +130,22 @@ class _VendorScreenState extends State<VendorScreen> with SingleTickerProviderSt
       ListView(children:[ListTile(leading:const Icon(Icons.location_on_outlined),title:const Text('Address'),subtitle:Text(store.address)),ListTile(leading:const Icon(Icons.storefront_outlined),title:const Text('Store status'),subtitle:Text(store.open?'Accepting orders':'Not accepting orders')),const ListTile(leading:Icon(Icons.delivery_dining_outlined),title:Text('Delivery fee'),subtitle:Text('Calculated at checkout from your delivery address.'))]),
      ])),
     ])),
-    if(CustomerCart.instance.count>0)SafeArea(top:false,child:Padding(padding:const EdgeInsets.all(12),child: SizedBox(width:double.infinity,child:FilledButton(onPressed:()=>Navigator.push(context,MaterialPageRoute(builder:(_)=>const CartScreen())),child:Text('View Cart • '+CustomerCart.instance.count.toString()+' items • '+ngn(CustomerCart.instance.subtotal))))))),
+    if (CustomerCart.instance.count > 0)
+      SafeArea(
+        top: false,
+        child: Padding(
+          padding: const EdgeInsets.all(12),
+          child: FilledButton(
+            onPressed: () {
+              Navigator.of(context).push(MaterialPageRoute(
+                builder: (_) => const CartScreen(),
+              ));
+            },
+            child: Text('View Cart • ' + CustomerCart.instance.count.toString() +
+              ' items • ' + ngn(CustomerCart.instance.subtotal)),
+          ),
+        ),
+      ),
    ]));
  }
 }
@@ -147,7 +162,20 @@ class _CartScreenState extends State<CartScreen>{
  trailing:Row(mainAxisSize:MainAxisSize.min,children:[IconButton(onPressed:()=>setState(()=>cart.change(line,-1)),icon:const Icon(Icons.remove_circle_outline)),Text(line.quantity.toString()),IconButton(onPressed:()=>setState(()=>cart.change(line,1)),icon:const Icon(Icons.add_circle_outline,color:ZenzoraTheme.green))]))),
  const Divider(),ListTile(title:const Text('Subtotal'),trailing:Text(ngn(cart.subtotal),style:const TextStyle(fontWeight:FontWeight.w900))),const ListTile(title:Text('Delivery fee'),trailing:Text('At checkout')),
  ])),
- SafeArea(top:false,child:Padding(padding:const EdgeInsets.all(16),child: SizedBox(width:double.infinity,child:FilledButton(onPressed:()=>Navigator.push(context,MaterialPageRoute(builder:(_)=>const CheckoutScreen())),child:const Text('Continue to Checkout')))))),
+ SafeArea(
+   top: false,
+   child: Padding(
+     padding: const EdgeInsets.all(16),
+     child: FilledButton(
+       onPressed: () {
+         Navigator.of(context).push(MaterialPageRoute(
+           builder: (_) => const CheckoutScreen(),
+         ));
+       },
+       child: const Text('Continue to Checkout'),
+     ),
+   ),
+ ),
  ]));}
 }
 
@@ -255,7 +283,14 @@ class _RideTabState extends State<RideTab>{
  Row(children:[const Expanded(child:Text('Passengers')),DropdownButton<int>(value:passengers,items:[1,2,3,4].map((n)=>DropdownMenuItem(value:n,child:Text(n.toString()))).toList(),onChanged:(v)=>setState(()=>passengers=v??1))]),
  const Text('Payment method',style:TextStyle(fontWeight:FontWeight.w800)),for(final x in {'cash':'Cash','paystack':'Paystack','wallet':'Wallet'}.entries)RadioListTile<String>(dense:true,value:x.key,groupValue:method,title:Text(x.value),onChanged:(v)=>setState(()=>method=v!)),
  FilledButton(onPressed:busy?null:()=>request('quote'),child:busy?const CircularProgressIndicator(color:Colors.white):const Text('Calculate Fare')),
- if(quote!=null)Card(elevation:0,color:const Color(0xFFF6F7F9),child:Padding(padding:const EdgeInsets.all(18),child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[Text(ngn(quote!['estimated_fare']),style:const TextStyle(fontSize:28,fontWeight:FontWeight.w900)),Text((quote!['distance_km']??'—').toString()+' km • '+(quote!['estimated_duration_minutes']??'—').toString()+' min estimated'),const SizedBox(height:10),FilledButton(onPressed:busy?null:()=>request('create'),child:const Text('Book Ride')]))),
+ if (quote != null) ...[
+   Text(ngn(quote!['estimated_fare']),
+     style: const TextStyle(fontSize: 28, fontWeight: FontWeight.w900)),
+   Text((quote!['distance_km'] ?? '—').toString() + ' km • ' +
+     (quote!['estimated_duration_minutes'] ?? '—').toString() + ' min estimated'),
+   FilledButton(onPressed: busy ? null : () => request('create'),
+     child: const Text('Book Ride')),
+ ],
  if(booking!=null)Card(color:const Color(0xFFE8F5EF),child:ListTile(leading:const CircularProgressIndicator(),title:const Text('Searching for a rider…'),subtitle:Text('Booking: '+(booking!['ride_request_id']??'Created').toString()+'\nRider matching and live tracking appear after a driver accepts.'))),
  ]);}
 
@@ -279,9 +314,9 @@ class ProfileTab extends StatelessWidget {
 }
 class _ProfileRow extends StatelessWidget{const _ProfileRow({required this.icon,required this.title,required this.tap,this.danger=false});final IconData icon;final String title;final VoidCallback tap;final bool danger;@override Widget build(BuildContext context)=>ListTile(contentPadding:EdgeInsets.zero,leading:Icon(icon,color:danger?ZenzoraTheme.danger:ZenzoraTheme.green),title:Text(title,style:TextStyle(fontWeight:FontWeight.w700,color:danger?ZenzoraTheme.danger:ZenzoraTheme.ink)),trailing:const Icon(Icons.chevron_right),onTap:tap);}
 class NotificationsScreen extends StatelessWidget{const NotificationsScreen({super.key});@override Widget build(BuildContext context)=>Scaffold(appBar:AppBar(title:const Text('Notifications')),body:const Center(child:Padding(padding:EdgeInsets.all(24),child:Text('You’re all caught up. Push notifications will appear here once push delivery is enabled.',textAlign:TextAlign.center))));}
-class PaymentMethodsScreen extends StatelessWidget{const PaymentMethodsScreen({super.key});@override Widget build(BuildContext context)=>Scaffold(appBar:AppBar(title:const Text('Payment Methods')),body:const ListView(children:[ListTile(leading:Icon(Icons.account_balance_wallet_outlined),title:Text('Zenzora Wallet'),subtitle:Text('Pay from your available balance')),ListTile(leading:Icon(Icons.credit_card_outlined),title:Text('Paystack'),subtitle:Text('Secure card and bank payment')),ListTile(leading:Icon(Icons.payments_outlined),title:Text('Cash on delivery'))]));}
-class SupportScreen extends StatelessWidget{const SupportScreen({super.key});@override Widget build(BuildContext context)=>Scaffold(appBar:AppBar(title:const Text('Support')),body:const ListView(children:[ListTile(leading:Icon(Icons.shopping_bag_outlined),title:Text('Order support'),subtitle:Text('Keep your order number ready when contacting support.')),ListTile(leading:Icon(Icons.payment_outlined),title:Text('Payment support'),subtitle:Text('Keep your Paystack transaction reference.'))]));}
-class SettingsScreen extends StatelessWidget{const SettingsScreen({super.key});@override Widget build(BuildContext context)=>Scaffold(appBar:AppBar(title:const Text('Settings')),body:const ListView(children:[ListTile(leading:Icon(Icons.palette_outlined),title:Text('Appearance'),subtitle:Text('Clean Apple White theme')),ListTile(leading:Icon(Icons.language_outlined),title:Text('Language'),subtitle:Text('English')),ListTile(leading:Icon(Icons.info_outline),title:Text('App version'),subtitle:Text('2.0.0'))]));}
+class PaymentMethodsScreen extends StatelessWidget{const PaymentMethodsScreen({super.key});@override Widget build(BuildContext context)=>Scaffold(appBar:AppBar(title:const Text('Payment Methods')),body:ListView(children:[ListTile(leading:Icon(Icons.account_balance_wallet_outlined),title:Text('Zenzora Wallet'),subtitle:Text('Pay from your available balance')),ListTile(leading:Icon(Icons.credit_card_outlined),title:Text('Paystack'),subtitle:Text('Secure card and bank payment')),ListTile(leading:Icon(Icons.payments_outlined),title:Text('Cash on delivery'))]));}
+class SupportScreen extends StatelessWidget{const SupportScreen({super.key});@override Widget build(BuildContext context)=>Scaffold(appBar:AppBar(title:const Text('Support')),body:ListView(children:[ListTile(leading:Icon(Icons.shopping_bag_outlined),title:Text('Order support'),subtitle:Text('Keep your order number ready when contacting support.')),ListTile(leading:Icon(Icons.payment_outlined),title:Text('Payment support'),subtitle:Text('Keep your Paystack transaction reference.'))]));}
+class SettingsScreen extends StatelessWidget{const SettingsScreen({super.key});@override Widget build(BuildContext context)=>Scaffold(appBar:AppBar(title:const Text('Settings')),body:ListView(children:[ListTile(leading:Icon(Icons.palette_outlined),title:Text('Appearance'),subtitle:Text('Clean Apple White theme')),ListTile(leading:Icon(Icons.language_outlined),title:Text('Language'),subtitle:Text('English')),ListTile(leading:Icon(Icons.info_outline),title:Text('App version'),subtitle:Text('2.0.0'))]));}
 class DeleteAccountScreen extends StatelessWidget{const DeleteAccountScreen({super.key});@override Widget build(BuildContext context)=>Scaffold(appBar:AppBar(title:const Text('Delete Account')),body:const Padding(padding:EdgeInsets.all(20),child:Text('Account deletion requires a verified server-side endpoint so orders and financial records are handled safely. This feature is not enabled yet. Please contact Zenzora support for account deletion.')));}
 
 
