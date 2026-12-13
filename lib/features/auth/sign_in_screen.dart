@@ -53,5 +53,5 @@ class _SignInScreenState extends State<SignInScreen>{
   TextButton(onPressed:busy?null:()=>setState(()=>createAccount=!createAccount),child:Text(createAccount?'Already have an account? Sign in':'New to Zenzora? Create account',style:const TextStyle(color:ZenzoraTheme.green,fontWeight:FontWeight.w700))),
   OutlinedButton.icon(onPressed:busy||!widget.backendReady?null:google,icon:const Icon(Icons.g_mobiledata,size:28),label:const Text('Continue with Google')),
   if(widget.backendReady)TextButton(onPressed:()=>Navigator.push(context,MaterialPageRoute(builder:(_)=>const HomeScreen())),child:const Text('Continue as Guest • Browse only',style:TextStyle(color:ZenzoraTheme.muted))),
- ])))));
+ ]))))));
 }
