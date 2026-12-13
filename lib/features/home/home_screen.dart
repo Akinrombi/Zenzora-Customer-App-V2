@@ -1,200 +1,168 @@
 import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
-import '../../shared/widgets/premium_motion.dart';
+import 'package:url_launcher/url_launcher.dart';
+import '../customer/customer_data.dart';
 import '../../theme/zenzora_theme.dart';
 
+const foodFallback='https://images.unsplash.com/photo-1565299624946-b28f40a0ae38?w=1000&q=85';
+String ngn(dynamic v)=>'₦${(double.tryParse('$v')??0).toStringAsFixed(0)}';
+
 class HomeScreen extends StatefulWidget {
-  const HomeScreen({super.key});
-  @override
-  State<HomeScreen> createState() => _HomeScreenState();
+ const HomeScreen({super.key});
+ @override State<HomeScreen> createState()=>_HomeScreenState();
+}
+class _HomeScreenState extends State<HomeScreen>{
+ int tab=0;
+ @override Widget build(BuildContext context)=>Scaffold(
+ body:SafeArea(child:IndexedStack(index:tab,children:[
+  HomeTab(onFood:()=>setState(()=>tab=1)),
+  FoodTab(),
+  const RideTab(),
+  const ProfileTab(),
+ ])),
+ bottomNavigationBar:NavigationBar(selectedIndex:tab,onDestinationSelected:(v)=>setState(()=>tab=v),indicatorColor:ZenzoraTheme.green.withValues(alpha:.12),destinations:const[
+  NavigationDestination(icon:Icon(Icons.home_outlined),selectedIcon:Icon(Icons.home),label:'Home'),
+  NavigationDestination(icon:Icon(Icons.restaurant_outlined),selectedIcon:Icon(Icons.restaurant),label:'Food'),
+  NavigationDestination(icon:Icon(Icons.directions_car_outlined),selectedIcon:Icon(Icons.directions_car),label:'Rides'),
+  NavigationDestination(icon:Icon(Icons.person_outline),selectedIcon:Icon(Icons.person),label:'Profile'),
+ ]));
 }
 
-class _HomeScreenState extends State<HomeScreen> {
-  late Future<List<Map<String, dynamic>>> stores;
-
-  @override
-  void initState() {
-    super.initState();
-    stores = loadStores();
-  }
-
-  Future<List<Map<String, dynamic>>> loadStores() async {
-    final rows = await Supabase.instance.client
-        .rpc('get_customer_vendor_directory');
-    return List<Map<String, dynamic>>.from(rows);
-  }
-
-  Future<void> refreshStores() async {
-    setState(() => stores = loadStores());
-    await stores;
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final userEmail = Supabase.instance.client.auth.currentUser?.email;
-    final greeting = userEmail == null
-        ? 'Hello 👋'
-        : 'Hello, ${userEmail.split('@').first} 👋';
-    return Scaffold(
-      appBar: AppBar(
-        title: const Text('Zenzora'),
-        actions: [
-          IconButton(
-            tooltip: 'Sign out',
-            onPressed: () => Supabase.instance.client.auth.signOut(),
-            icon: const Icon(Icons.logout_rounded),
-          ),
-        ],
-      ),
-      body: RefreshIndicator(
-        color: ZenzoraTheme.green,
-        onRefresh: refreshStores,
-        child: ListView(
-          padding: const EdgeInsets.fromLTRB(20, 8, 20, 28),
-          children: [
-            Text(greeting, style: const TextStyle(fontSize: 23, fontWeight: FontWeight.w800)),
-            const SizedBox(height: 6),
-            const Text('What would you like today?'),
-            const SizedBox(height: 22),
-            Container(
-              padding: const EdgeInsets.all(22),
-              decoration: BoxDecoration(
-                gradient: const LinearGradient(
-                  colors: [ZenzoraTheme.green, ZenzoraTheme.greenDark],
-                  begin: Alignment.topLeft,
-                  end: Alignment.bottomRight,
-                ),
-                borderRadius: BorderRadius.circular(22),
-                boxShadow: [
-                  BoxShadow(
-                    color: ZenzoraTheme.green.withValues(alpha: 0.16),
-                    blurRadius: 22,
-                    offset: const Offset(0, 10),
-                  ),
-                ],
-              ),
-              child: const Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text('Your day, delivered.',
-                    style: TextStyle(color: Colors.white, fontSize: 23, fontWeight: FontWeight.w900)),
-                  SizedBox(height: 7),
-                  Text('Food, groceries and everyday essentials in one place.',
-                    style: TextStyle(color: Colors.white, fontWeight: FontWeight.w600)),
-                ],
-              ),
-            ),
-            const SizedBox(height: 26),
-            const Text('Stores accepting orders',
-              style: TextStyle(fontSize: 19, fontWeight: FontWeight.w900)),
-            const SizedBox(height: 12),
-            FutureBuilder<List<Map<String, dynamic>>>(
-              future: stores,
-              builder: (context, snapshot) {
-                if (snapshot.connectionState == ConnectionState.waiting) {
-                  return const Column(
-                    children: [
-                      StoreCardSkeleton(),
-                      StoreCardSkeleton(),
-                      StoreCardSkeleton(),
-                    ],
-                  );
-                }
-                if (snapshot.hasError) {
-                  return _InfoPanel(
-                    message: 'We could not load stores. Pull down to try again.',
-                    action: 'Retry',
-                    onAction: refreshStores,
-                  );
-                }
-                final data = snapshot.data ?? [];
-                if (data.isEmpty) {
-                  return const _InfoPanel(
-                    message: 'No stores are accepting orders right now. Please check again soon.',
-                  );
-                }
-                return Column(
-                  children: data.map((store) {
-                    final title = (store['store_name'] ?? 'Zenzora store').toString();
-                    final address = (store['address'] ?? 'Address not available').toString();
-                    final imageUrl = store['store_logo_url']?.toString();
-                    final isOpen = store['is_open'] == true;
-                    return Container(
-                      margin: const EdgeInsets.only(bottom: 12),
-                      decoration: BoxDecoration(
-                        color: Colors.white,
-                        borderRadius: BorderRadius.circular(19),
-                        border: Border.all(color: ZenzoraTheme.border),
-                        boxShadow: const [
-                          BoxShadow(color: Color(0x080E2418), blurRadius: 14, offset: Offset(0, 5)),
-                        ],
-                      ),
-                      child: ListTile(
-                        contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-                        leading: ClipRRect(
-                          borderRadius: BorderRadius.circular(17),
-                          child: Container(
-                            width: 58,
-                            height: 58,
-                            color: const Color(0xFFE6F5EE),
-                            child: imageUrl == null || imageUrl.isEmpty
-                                ? const Icon(Icons.storefront_rounded, color: ZenzoraTheme.green, size: 28)
-                                : Image.network(
-                                    imageUrl,
-                                    fit: BoxFit.cover,
-                                    errorBuilder: (_, __, ___) => const Icon(
-                                      Icons.storefront_rounded, color: ZenzoraTheme.green, size: 28,
-                                    ),
-                                  ),
-                          ),
-                        ),
-                        title: Text(title, style: const TextStyle(fontWeight: FontWeight.w800)),
-                        subtitle: Padding(
-                          padding: const EdgeInsets.only(top: 5),
-                          child: Text(
-                            '$address\n${isOpen ? 'Open now' : 'Currently closed'}',
-                            maxLines: 2,
-                            overflow: TextOverflow.ellipsis,
-                          ),
-                        ),
-                        isThreeLine: true,
-                        trailing: const Icon(Icons.chevron_right_rounded, color: ZenzoraTheme.green),
-                      ),
-                    );
-                  }).toList(),
-                );
-              },
-            ),
-          ],
-        ),
-      ),
-    );
-  }
+class HomeTab extends StatefulWidget{
+ const HomeTab({super.key,required this.onFood});final VoidCallback onFood;
+ @override State<HomeTab> createState()=>_HomeTabState();
+}
+class _HomeTabState extends State<HomeTab>{
+ late Future<List<CustomerStore>> stores;late Future<String?> name;
+ @override void initState(){super.initState();stores=CustomerData.stores();name=CustomerData.customerName();}
+ @override Widget build(BuildContext context)=>RefreshIndicator(onRefresh:()async{setState(()=>stores=CustomerData.stores());await stores;},child:ListView(padding:const EdgeInsets.all(18),children:[
+  Row(children:[const Text('Zenzora',style:TextStyle(fontSize:24,fontWeight:FontWeight.w900)),const Spacer(),const Icon(Icons.location_on,color:ZenzoraTheme.green),const Text('Lagos'),IconButton(onPressed:()=>Navigator.push(context,MaterialPageRoute(builder:(_)=>const CartScreen())),icon:const Icon(Icons.shopping_bag_outlined))]),
+  const SizedBox(height:20),
+  FutureBuilder<String?>(future:name,builder:(c,s)=>Text(s.data==null?'Hello there 👋':'Hello, ${s.data} 👋',style:const TextStyle(fontSize:27,fontWeight:FontWeight.w900))),
+  const Text('What would you like today?',style:TextStyle(color:ZenzoraTheme.muted)),
+  const SizedBox(height:18),
+  InkWell(onTap:widget.onFood,child:Container(padding:const EdgeInsets.all(16),decoration:BoxDecoration(color:Colors.white,borderRadius:BorderRadius.circular(15),border:Border.all(color:ZenzoraTheme.border)),child:const Row(children:[Icon(Icons.search,color:ZenzoraTheme.green),SizedBox(width:10),Text('Search food, stores...'),Spacer(),Icon(Icons.tune)]))),
+  const SizedBox(height:15),
+  SizedBox(height:42,child:ListView(scrollDirection:Axis.horizontal,children:['All','Rice','Shawarma','Burgers','Pizza','Local','Drinks','Groceries','Pharmacy'].map((x)=>Padding(padding:const EdgeInsets.only(right:8),child:ActionChip(label:Text(x),onPressed:widget.onFood))).toList())),
+  const SizedBox(height:18),
+  Container(padding:const EdgeInsets.all(22),decoration:BoxDecoration(gradient:const LinearGradient(colors:[ZenzoraTheme.green,ZenzoraTheme.greenDark]),borderRadius:BorderRadius.circular(22)),child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[const Text('Your day, delivered.',style:TextStyle(color:Colors.white,fontSize:23,fontWeight:FontWeight.w900)),const SizedBox(height:7),const Text('Food, groceries and everyday essentials in one place.',style:TextStyle(color:Colors.white)),const SizedBox(height:12),FilledButton.tonal(onPressed:widget.onFood,child:const Text('Order Now'))])),
+  const SizedBox(height:22),const Text('Stores accepting orders',style:TextStyle(fontSize:19,fontWeight:FontWeight.w900)),
+  FutureBuilder<List<CustomerStore>>(future:stores,builder:(c,s){
+   if(s.connectionState==ConnectionState.waiting)return const Column(children:[StoreCardSkeleton(),StoreCardSkeleton(),StoreCardSkeleton()]);
+   if(s.hasError)return const Padding(padding:EdgeInsets.all(20),child:Text('Could not load stores. Pull down to retry.'));
+   final rows=s.data??[];if(rows.isEmpty)return const Text('No stores are accepting orders right now.');
+   return Column(children:rows.map((v)=>StoreTile(store:v)).toList());
+  }),
+ ]));
 }
 
-class _InfoPanel extends StatelessWidget {
-  const _InfoPanel({required this.message, this.action, this.onAction});
-  final String message;
-  final String? action;
-  final VoidCallback? onAction;
-
-  @override
-  Widget build(BuildContext context) => Container(
-    padding: const EdgeInsets.all(18),
-    decoration: BoxDecoration(
-      color: Colors.white,
-      borderRadius: BorderRadius.circular(17),
-      border: Border.all(color: ZenzoraTheme.border),
-    ),
-    child: Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Text(message, style: const TextStyle(color: ZenzoraTheme.muted, height: 1.4)),
-        if (action != null) ...[
-          const SizedBox(height: 10),
-          TextButton(onPressed: onAction, child: Text(action!)),
-        ],
-      ],
-    ),
-  );
+class FoodTab extends StatefulWidget{const FoodTab({super.key});@override State<FoodTab> createState()=>_FoodTabState();}
+class _FoodTabState extends State<FoodTab>{
+ final search=TextEditingController();String category='All';late Future<List<CustomerStore>> stores;
+ @override void initState(){super.initState();stores=CustomerData.stores();}
+ @override void dispose(){search.dispose();super.dispose();}
+ @override Widget build(BuildContext context)=>ListView(padding:const EdgeInsets.all(18),children:[
+  Row(children:[const Expanded(child:Text('Food & shops',style:TextStyle(fontSize:25,fontWeight:FontWeight.w900))),IconButton(onPressed:()=>Navigator.push(context,MaterialPageRoute(builder:(_)=>const CartScreen())),icon:const Icon(Icons.shopping_bag_outlined))]),
+  TextField(controller:search,onChanged:(_)=>setState((){}),decoration:const InputDecoration(prefixIcon:Icon(Icons.search),hintText:'Search food, stores...')),
+  const SizedBox(height:12),
+  Wrap(spacing:8,children:['All','Restaurants','Groceries','Drinks','Household'].map((x)=>ChoiceChip(label:Text(x),selected:category==x,onSelected:(_)=>setState(()=>category=x))).toList()),
+  const SizedBox(height:12),
+  FutureBuilder<List<CustomerStore>>(future:stores,builder:(c,s){
+   if(s.connectionState==ConnectionState.waiting)return const Column(children:[StoreCardSkeleton(),StoreCardSkeleton()]);
+   if(s.hasError)return TextButton(onPressed:()=>setState(()=>stores=CustomerData.stores()),child:const Text('Retry loading stores'));
+   var rows=s.data??[];
+   if(category=='Restaurants')rows=rows.where((x)=>x.type=='restaurant').toList();
+   if(category!='All'&&category!='Restaurants')rows=rows.where((x)=>x.type!='restaurant').toList();
+   final q=search.text.trim().toLowerCase();
+   if(q.isNotEmpty)rows=rows.where((x)=>x.name.toLowerCase().contains(q)||x.address.toLowerCase().contains(q)||x.items.any((i)=>i['name'].toString().toLowerCase().contains(q))).toList();
+   if(rows.isEmpty)return const Text('No matching stores found.');
+   return Column(children:rows.map((x)=>StoreTile(store:x)).toList());
+  }),
+ ]);
 }
+
+class StoreTile extends StatelessWidget{
+ const StoreTile({super.key,required this.store});final CustomerStore store;
+ @override Widget build(BuildContext context){
+  final url=store.image??foodFallback;
+  return Card(elevation:0,margin:const EdgeInsets.only(bottom:14),clipBehavior:Clip.antiAlias,shape:RoundedRectangleBorder(borderRadius:BorderRadius.circular(19),side:const BorderSide(color:ZenzoraTheme.border)),child:InkWell(onTap:()=>Navigator.push(context,MaterialPageRoute(builder:(_)=>VendorScreen(store:store))),child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
+   Stack(children:[Image.network(url,height:165,width:double.infinity,fit:BoxFit.cover,errorBuilder:(_,__,___)=>Image.network(foodFallback,height:165,width:double.infinity,fit:BoxFit.cover)),Positioned(left:12,top:12,child:Chip(avatar:const Icon(Icons.star,color:Color(0xFFFFB020),size:16),label:const Text('4.5'))),Positioned(right:12,bottom:12,child:Chip(label:const Text('20–30 min'),backgroundColor:Colors.white))]),
+   Padding(padding:const EdgeInsets.all(14),child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[Text(store.name,style:const TextStyle(fontSize:17,fontWeight:FontWeight.w900)),const SizedBox(height:4),Text('${store.address} • ${store.open?'Open now':'Closed'}',style:const TextStyle(color:ZenzoraTheme.muted)),Text('${store.items.length} available menu items',style:const TextStyle(color:ZenzoraTheme.muted,fontSize:12))]))
+  ])));
+ }
+}
+
+class VendorScreen extends StatelessWidget{
+ const VendorScreen({super.key,required this.store});final CustomerStore store;
+ @override Widget build(BuildContext context)=>Scaffold(appBar:AppBar(title:Text(store.name),actions:[IconButton(onPressed:()=>Navigator.push(context,MaterialPageRoute(builder:(_)=>const CartScreen())),icon:const Icon(Icons.shopping_bag_outlined))]),body:ListView(padding:const EdgeInsets.only(bottom:24),children:[
+  Image.network(store.image??foodFallback,height:210,fit:BoxFit.cover,errorBuilder:(_,__,___)=>Image.network(foodFallback,height:210,fit:BoxFit.cover)),
+  Padding(padding:const EdgeInsets.all(18),child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[Text(store.name,style:const TextStyle(fontSize:24,fontWeight:FontWeight.w900)),Text(store.address,style:const TextStyle(color:ZenzoraTheme.muted)),const SizedBox(height:18),const Text('Menu',style:TextStyle(fontSize:20,fontWeight:FontWeight.w900)),
+   for(final item in store.items)ListTile(contentPadding:EdgeInsets.zero,leading:ClipRRect(borderRadius:BorderRadius.circular(10),child:Image.network((item['image_url']??foodFallback).toString(),width:72,height:72,fit:BoxFit.cover,errorBuilder:(_,__,___)=>Image.network(foodFallback,width:72,height:72,fit:BoxFit.cover))),title:Text(item['name'].toString(),style:const TextStyle(fontWeight:FontWeight.w800)),subtitle:Text(ngn(item['price'])),trailing:FilledButton(onPressed:store.open?(){try{CustomerCart.instance.add(item,store.id,store.name);ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('Added to basket')));}catch(e){ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text(e.toString())));}},child:const Text('ADD'))),
+  ]))
+ ]));
+}
+
+class CartScreen extends StatefulWidget{const CartScreen({super.key});@override State<CartScreen> createState()=>_CartScreenState();}
+class _CartScreenState extends State<CartScreen>{
+ @override Widget build(BuildContext context){final cart=CustomerCart.instance;return Scaffold(appBar:AppBar(title:const Text('Your basket')),body:cart.lines.isEmpty?const Center(child:Text('Your basket is empty')):Column(children:[
+  Expanded(child:ListView(padding:const EdgeInsets.all(16),children:[Text(cart.vendorName??'Order',style:const TextStyle(fontSize:20,fontWeight:FontWeight.w900)),for(final line in cart.lines)ListTile(title:Text(line.item['name'].toString()),subtitle:Text(ngn(line.price)),trailing:Row(mainAxisSize:MainAxisSize.min,children:[IconButton(onPressed:()=>setState(()=>cart.change(line,-1)),icon:const Icon(Icons.remove_circle_outline)),Text('${line.quantity}'),IconButton(onPressed:()=>setState(()=>cart.change(line,1)),icon:const Icon(Icons.add_circle_outline))])),const Divider(),Text('Subtotal: ${ngn(cart.subtotal)}',style:const TextStyle(fontSize:20,fontWeight:FontWeight.w900))])),
+  SafeArea(child:Padding(padding:const EdgeInsets.all(16),child:FilledButton(onPressed:()=>Navigator.push(context,MaterialPageRoute(builder:(_)=>const CheckoutScreen())),child:const Text('Continue to Checkout'))))
+ ]));}
+}
+
+class CheckoutScreen extends StatefulWidget{const CheckoutScreen({super.key});@override State<CheckoutScreen> createState()=>_CheckoutScreenState();}
+class _CheckoutScreenState extends State<CheckoutScreen>{
+ late Future<List<Map<String,dynamic>>> addresses;String? selected;String method='paystack';bool busy=false;
+ @override void initState(){super.initState();addresses=CustomerData.addresses();}
+ Future<void> submit()async{
+  final rows=await addresses;final a=rows.where((x)=>x['id'].toString()==selected).firstOrNull;
+  if(a==null){ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('Add and select a saved delivery address first.')));return;}
+  if(a['lat']==null||a['lng']==null){ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('This saved address needs a map pin.')));return;}
+  setState(()=>busy=true);
+  try{
+   final user=supabase.auth.currentUser!;final p=await CustomerData.profile();
+   final name=(p?['full_name']??user.userMetadata?['full_name']??'').toString(),phone=(p?['phone']??'').toString();
+   if(name.isEmpty||phone.isEmpty)throw Exception('Complete your name and phone in Profile first.');
+   final cart=CustomerCart.instance;
+   final r=await supabase.functions.invoke('create-customer-order',body:{'vendor_id':cart.vendorId,'items':cart.lines.map((l)=>{'menu_item_id':l.item['id'],'quantity':l.quantity}).toList(),'delivery_address':a['address'],'customer_name':name,'customer_phone':phone,'payment_method':method,'delivery_lat':a['lat'],'delivery_lng':a['lng']});
+   final d=Map<String,dynamic>.from(r.data);if(r.status>=400||d['error']!=null)throw Exception(d['error']??'Order could not be created.');
+   final order=d['order_id'].toString();
+   if(method=='paystack'){
+    final init=await supabase.functions.invoke('paystack-initialize',body:{'order_id':order,'platform':'native'});final pay=Map<String,dynamic>.from(init.data);
+    if(init.status>=400)throw Exception(pay['error']??'Paystack could not start.');
+    await launchUrl(Uri.parse(pay['authorization_url']),mode:LaunchMode.inAppBrowserView);
+    final verify=await supabase.functions.invoke('paystack-verify',body:{'reference':pay['reference']});final v=Map<String,dynamic>.from(verify.data);
+    if(verify.status>=400||v['success']!=true)throw Exception(v['error']??'Payment is not confirmed yet. Your order is still awaiting payment.');
+   }
+   cart.clear();if(mounted)showDialog(context:context,builder:(_)=>AlertDialog(title:const Icon(Icons.check_circle,color:ZenzoraTheme.green,size:70),content:Text('Your food don land soon!\nOrder: $order'),actions:[TextButton(onPressed:()=>Navigator.pop(context),child:const Text('Done'))]));
+  }catch(e){if(mounted)ScaffoldMessenger.of(context).showSnackBar(SnackBar(backgroundColor:ZenzoraTheme.danger,content:Text(e.toString())));}
+  finally{if(mounted)setState(()=>busy=false);}
+ }
+ @override Widget build(BuildContext context)=>Scaffold(appBar:AppBar(title:const Text('Checkout')),body:ListView(padding:const EdgeInsets.all(18),children:[
+  const Text('Delivery address',style:TextStyle(fontSize:18,fontWeight:FontWeight.w900)),
+  FutureBuilder<List<Map<String,dynamic>>>(future:addresses,builder:(c,s){final rows=s.data??[];if(s.connectionState==ConnectionState.waiting)return const LinearProgressIndicator();if(rows.isEmpty)return const Text('No saved address. Add one with a map pin in your customer account first.');selected??=rows.first['id'].toString();return Column(children:rows.map((a)=>RadioListTile<String>(value:a['id'].toString(),groupValue:selected,title:Text(a['label']??'Address'),subtitle:Text(a['address']),onChanged:(v)=>setState(()=>selected=v)).toList());}),
+  const SizedBox(height:16),const Text('Payment method',style:TextStyle(fontSize:18,fontWeight:FontWeight.w900)),
+  for(final x in {'paystack':'Paystack','wallet':'Zenzora Wallet','pay_on_delivery':'Cash on delivery'}.entries)RadioListTile<String>(value:x.key,groupValue:method,title:Text(x.value),onChanged:(v)=>setState(()=>method=v!)),
+  FilledButton(onPressed:busy?null:submit,child:busy?const CircularProgressIndicator(color:Colors.white):const Text('Place Order')),
+ ]));
+}
+
+class RideTab extends StatefulWidget{const RideTab({super.key});@override State<RideTab> createState()=>_RideTabState();}
+class _RideTabState extends State<RideTab>{
+ final from=TextEditingController(),to=TextEditingController();Map<String,dynamic>? quote;bool busy=false;
+ @override void dispose(){from.dispose();to.dispose();super.dispose();}
+ Future<void> request(String action)async{setState(()=>busy=true);try{final p=await CustomerData.profile();final r=await supabase.functions.invoke('ride-booking',body:{'action':action,'pickup_address':from.text,'destination_address':to.text,'customer_phone':p?['phone']??''});final d=Map<String,dynamic>.from(r.data);if(r.status>=400)throw Exception(d['error']??'Ride request failed');if(action=='quote')setState(()=>quote=d);else if(mounted)ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text('Ride requested: ${d['ride_request_id']}')));}catch(e){if(mounted)ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text(e.toString())));}finally{if(mounted)setState(()=>busy=false);}}
+ @override Widget build(BuildContext context)=>ListView(padding:const EdgeInsets.all(20),children:[const Text('Book a ride',style:TextStyle(fontSize:25,fontWeight:FontWeight.w900)),const SizedBox(height:18),TextField(controller:from,decoration:const InputDecoration(labelText:'Pickup location')),const SizedBox(height:12),TextField(controller:to,decoration:const InputDecoration(labelText:'Destination')),const SizedBox(height:15),FilledButton(onPressed:busy?null:()=>request('quote'),child:const Text('Calculate Fare')),if(quote!=null)...[const SizedBox(height:16),Text(ngn(quote!['estimated_fare']),style:const TextStyle(fontSize:28,fontWeight:FontWeight.w900)),Text('${quote!['distance_km']} km • ${quote!['estimated_duration_minutes']} min'),FilledButton(onPressed:busy?null:()=>request('create'),child:const Text('Book Ride'))]]);
+}
+
+class ProfileTab extends StatelessWidget{const ProfileTab({super.key});@override Widget build(BuildContext context)=>FutureBuilder<Map<String,dynamic>?>(future:CustomerData.profile(),builder:(c,s){final p=s.data??{};final n=(p['full_name']??Supabase.instance.client.auth.currentUser?.userMetadata?['full_name']??'Zenzora customer').toString();return ListView(padding:const EdgeInsets.all(20),children:[const Text('Profile',style:TextStyle(fontSize:25,fontWeight:FontWeight.w900)),const SizedBox(height:20),ListTile(leading:const CircleAvatar(child:Icon(Icons.person)),title:Text(n,style:const TextStyle(fontWeight:FontWeight.w900)),subtitle:Text(Supabase.instance.client.auth.currentUser?.email??'')),for(final x in {'My Profile':Icons.person_outline,'My Addresses':Icons.location_on_outlined,'Wallet':Icons.account_balance_wallet_outlined,'Activity & Orders':Icons.receipt_long_outlined}.entries)ListTile(leading:Icon(x.value,color:ZenzoraTheme.green),title:Text(x.key),onTap:(){if(x.key=='Wallet')Navigator.push(context,MaterialPageRoute(builder:(_)=>const WalletScreen()));else if(x.key=='Activity & Orders')Navigator.push(context,MaterialPageRoute(builder:(_)=>const ActivityScreen()));else if(x.key=='My Profile')Navigator.push(context,MaterialPageRoute(builder:(_)=>const EditProfileScreen()));else Navigator.push(context,MaterialPageRoute(builder:(_)=>const AddressScreen()));}),ListTile(leading:const Icon(Icons.logout),title:const Text('Sign out'),onTap:()=>Supabase.instance.client.auth.signOut())]);});}
+
+class WalletScreen extends StatefulWidget{const WalletScreen({super.key});@override State<WalletScreen> createState()=>_WalletScreenState();}
+class _WalletScreenState extends State<WalletScreen>{final amount=TextEditingController();late Future<Map<String,dynamic>?> balance;@override void initState(){super.initState();balance=CustomerData.wallet();}@override void dispose(){amount.dispose();super.dispose();}@override Widget build(BuildContext context)=>Scaffold(appBar:AppBar(title:const Text('Wallet')),body:FutureBuilder<Map<String,dynamic>?>(future:balance,builder:(c,s)=>ListView(padding:const EdgeInsets.all(20),children:[const Text('Available balance'),Text(ngn(s.data?['balance']??0),style:const TextStyle(fontSize:30,fontWeight:FontWeight.w900)),TextField(controller:amount,keyboardType:TextInputType.number,decoration:const InputDecoration(labelText:'Top-up amount (₦)')),FilledButton(onPressed:()async{try{final r=await supabase.functions.invoke('wallet-paystack',body:{'action':'initialize','amount':int.parse(amount.text),'platform':'native'});final d=Map<String,dynamic>.from(r.data);if(r.status>=400)throw Exception(d['error']);await launchUrl(Uri.parse(d['authorization_url']),mode:LaunchMode.inAppBrowserView);final v=await supabase.functions.invoke('wallet-paystack',body:{'action':'verify','reference':d['reference']});if(v.status>=400)throw Exception(v.data['error']);setState(()=>balance=CustomerData.wallet());}catch(e){ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text(e.toString())));}},child:const Text('Add Money with Paystack'))])));}
+
+class ActivityScreen extends StatelessWidget{const ActivityScreen({super.key});@override Widget build(BuildContext context)=>Scaffold(appBar:AppBar(title:const Text('Activity')),body:FutureBuilder<List<Map<String,dynamic>>>(future:CustomerData.activity(),builder:(c,s){if(s.connectionState==ConnectionState.waiting)return const Center(child:CircularProgressIndicator());final rows=s.data??[];if(rows.isEmpty)return const Center(child:Text('Your orders will appear here.'));return ListView(children:rows.map((r)=>ListTile(title:Text(r['order_number']??'Order'),subtitle:Text('${r['status']} • ${r['created_at']}'),trailing:Text(ngn(r['total']),style:const TextStyle(fontWeight:FontWeight.w900)))).toList());}));}
+
+class EditProfileScreen extends StatefulWidget{const EditProfileScreen({super.key});@override State<EditProfileScreen> createState()=>_EditProfileScreenState();}
+class _EditProfileScreenState extends State<EditProfileScreen>{final n=TextEditingController(),p=TextEditingController();@override void initState(){super.initState();CustomerData.profile().then((x){n.text=x?['full_name']??'';p.text=x?['phone']??'';});}@override Widget build(BuildContext context)=>Scaffold(appBar:AppBar(title:const Text('My Profile')),body:ListView(padding:const EdgeInsets.all(20),children:[TextField(controller:n,decoration:const InputDecoration(labelText:'Full name')),TextField(controller:p,decoration:const InputDecoration(labelText:'Phone')),FilledButton(onPressed:()async{await supabase.from('customer_profiles').upsert({'id':CustomerData.userId,'full_name':n.text.trim(),'phone':p.text.trim(),'email':supabase.auth.currentUser?.email},onConflict:'id');if(context.mounted)ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('Profile saved')));},child:const Text('Save'))]));}
+
+class AddressScreen extends StatelessWidget{const AddressScreen({super.key});@override Widget build(BuildContext context)=>Scaffold(appBar:AppBar(title:const Text('My Addresses')),body:FutureBuilder<List<Map<String,dynamic>>>(future:CustomerData.addresses(),builder:(c,s){final rows=s.data??[];if(rows.isEmpty)return const Center(child:Text('No saved addresses. Add a map-pinned address from the customer web app.'));return ListView(children:rows.map((a)=>ListTile(title:Text(a['label']??'Address'),subtitle:Text(a['address']),leading:const Icon(Icons.location_on,color:ZenzoraTheme.green))).toList());}));}
