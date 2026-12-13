@@ -16,3 +16,7 @@ flutter run --dart-define=SUPABASE_URL=https://YOUR_PROJECT.supabase.co --dart-d
 ```
 
 The app still opens if backend configuration is missing; authentication then displays a setup message.
+
+
+## Build status
+GitHub Actions runs the analyzer, widget tests and debug APK build on every push to `main`.
