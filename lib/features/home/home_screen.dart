@@ -442,7 +442,7 @@ class ActivityScreen extends StatelessWidget{
     if(rows.isEmpty)return const Center(child:Text('Your orders will appear here.'));
     return ListView(padding:const EdgeInsets.all(12),children:rows.map((r){
      final deliveredAt=DateTime.tryParse(r['delivered_at']?.toString()??'');
-     final eligible=r['status']=='delivered'&&r['payment_status']=='paid'&&deliveredAt!=null&&DateTime.now().difference(deliveredAt)<=const Duration(minutes:30);
+     final eligible=r['status']=='delivered'&&r['payment_status']=='paid'&&deliveredAt!=null&&!DateTime.now().isBefore(deliveredAt)&&DateTime.now().difference(deliveredAt)<=const Duration(minutes:30);
      return Card(child:Padding(padding:const EdgeInsets.symmetric(vertical:8,horizontal:10),child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
       ListTile(contentPadding:EdgeInsets.zero,title:Text(r['order_number']??'Order',style:const TextStyle(fontWeight:FontWeight.w900)),
        subtitle:Text('${r['status']} • ${r['created_at']}'),trailing:Text(ngn(r['total']),style:const TextStyle(fontWeight:FontWeight.w900))),
@@ -594,9 +594,9 @@ class _OrderChangeRequestSheetState extends State<OrderChangeRequestSheet>{
      ],
      if(_error!=null)Padding(padding:const EdgeInsets.only(top:10),child:Text(_error!,style:const TextStyle(color:Colors.red,fontSize:12))),
      const SizedBox(height:16),
+     if(_remaining>Duration.zero&&_canReplace)Padding(padding:const EdgeInsets.only(top:9),child:SizedBox(width:double.infinity,height:50,child:OutlinedButton(onPressed:_busy?null:()=>_respond('replace'),child:const Text('Replace missing items instead',style:TextStyle(fontWeight:FontWeight.w900))))),
      if(_remaining>Duration.zero&&!_isFullCancel)SizedBox(width:double.infinity,height:52,child:FilledButton(onPressed:_busy?null:()=>_respond('continue'),style:FilledButton.styleFrom(backgroundColor:ZenzoraTheme.green),
       child:_busy?const SizedBox(width:18,height:18,child:CircularProgressIndicator(strokeWidth:2,color:Colors.white)):Text('Continue with remaining · Refund ${_money(_refund)}',style:const TextStyle(fontWeight:FontWeight.w900)))),
-     if(_remaining>Duration.zero&&_canReplace)Padding(padding:const EdgeInsets.only(top:9),child:SizedBox(width:double.infinity,height:50,child:OutlinedButton(onPressed:_busy?null:()=>_respond('replace'),child:const Text('Replace missing items instead',style:TextStyle(fontWeight:FontWeight.w900))))),
      if(_remaining>Duration.zero)Padding(padding:const EdgeInsets.only(top:9),child:SizedBox(width:double.infinity,height:50,child:OutlinedButton(onPressed:_busy?null:()=>_respond('cancel'),style:OutlinedButton.styleFrom(foregroundColor:Colors.red,side:const BorderSide(color:Colors.red)),child:Text('Cancel full order · Refund ${_money(_refund)}',style:const TextStyle(fontWeight:FontWeight.w900))))),
      if(_remaining==Duration.zero)Padding(padding:const EdgeInsets.only(top:9),child:SizedBox(width:double.infinity,height:48,child:OutlinedButton(onPressed:()=>Navigator.of(context).pop(),child:const Text('Close')))),
      const SizedBox(height:6),const Text('Your refund will be credited to your Zenzora Wallet. The vendor cannot move this order to pickup while a decision is pending.',textAlign:TextAlign.center,style:TextStyle(fontSize:10,color:ZenzoraTheme.muted)),
