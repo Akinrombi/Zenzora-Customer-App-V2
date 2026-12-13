@@ -3,10 +3,10 @@ import 'package:flutter/material.dart';
 class ZenzoraTheme {
   static const green = Color(0xFF0E9F6E);
   static const greenDark = Color(0xFF087F5B);
-  static const ink = Color(0xFF17211C);
-  static const muted = Color(0xFF66736C);
-  static const canvas = Color(0xFFF6F8F7);
-  static const border = Color(0xFFE4EBE7);
+  static const ink = Color(0xFF111111);
+  static const muted = Color(0xFF6B7280);
+  static const canvas = Color(0xFFFFFFFF);
+  static const border = Color(0xFFF0F1F3);
   static const danger = Color(0xFFB42318);
 
   static ThemeData get light {
@@ -21,7 +21,7 @@ class ZenzoraTheme {
     return ThemeData(
       useMaterial3: true,
       colorScheme: scheme,
-      scaffoldBackgroundColor: canvas,
+      scaffoldBackgroundColor: Colors.white,
       appBarTheme: const AppBarTheme(
         backgroundColor: canvas,
         foregroundColor: ink,
