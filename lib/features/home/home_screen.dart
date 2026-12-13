@@ -58,27 +58,29 @@ class _HomeTabState extends State<HomeTab>{
 
 class FoodTab extends StatefulWidget{const FoodTab({super.key});@override State<FoodTab> createState()=>_FoodTabState();}
 class _FoodTabState extends State<FoodTab>{
- final search=TextEditingController();String category='All';late Future<List<CustomerStore>> stores;
+ final search=TextEditingController();String category='All',storeType='all';late Future<List<CustomerStore>> stores;
  @override void initState(){super.initState();stores=CustomerData.stores();}
  @override void dispose(){search.dispose();super.dispose();}
- @override Widget build(BuildContext context)=>ListView(padding:const EdgeInsets.all(18),children:[
-  Row(children:[const Expanded(child:Text('Food & shops',style:TextStyle(fontSize:25,fontWeight:FontWeight.w900))),IconButton(onPressed:()=>Navigator.push(context,MaterialPageRoute(builder:(_)=>const CartScreen())),icon:const Icon(Icons.shopping_bag_outlined))]),
-  TextField(controller:search,onChanged:(_)=>setState((){}),decoration:const InputDecoration(prefixIcon:Icon(Icons.search),hintText:'Search food, stores...')),
-  const SizedBox(height:12),
-  Wrap(spacing:8,children:['All','Restaurants','Rice','Shawarma','Burgers','Pizza','Local','Drinks','Groceries','Household'].map((x)=>ChoiceChip(label:Text(x),selected:category==x,onSelected:(_)=>setState(()=>category=x))).toList()),
-  const SizedBox(height:12),
-  FutureBuilder<List<CustomerStore>>(future:stores,builder:(c,s){
-   if(s.connectionState==ConnectionState.waiting)return const Column(children:[StoreCardSkeleton(),StoreCardSkeleton()]);
-   if(s.hasError)return TextButton(onPressed:()=>setState(()=>stores=CustomerData.stores()),child:const Text('Retry loading stores'));
-   var rows=s.data??[];
-   if(category=='Restaurants')rows=rows.where((x)=>x.type=='restaurant').toList();
-   if(category=='Groceries'||category=='Drinks'||category=='Household')rows=rows.where((x)=>x.type!='restaurant').toList();
-   if(['Rice','Shawarma','Burgers','Pizza','Local'].contains(category)){final q=category.toLowerCase();rows=rows.where((x)=>x.items.any((i)=>(i['category']??'').toString().toLowerCase().contains(q)||(i['name']??'').toString().toLowerCase().contains(q))).toList();}
-   final q=search.text.trim().toLowerCase();
-   if(q.isNotEmpty)rows=rows.where((x)=>x.name.toLowerCase().contains(q)||x.address.toLowerCase().contains(q)||x.items.any((i)=>i['name'].toString().toLowerCase().contains(q))).toList();
-   if(rows.isEmpty)return const Text('No matching stores found.');
-   return Column(children:rows.map((x)=>StoreTile(store:x)).toList());
-  }),
+ void reload(){setState(()=>stores=CustomerData.stores(type:storeType));}
+ @override Widget build(BuildContext context)=>ListView(padding:const EdgeInsets.fromLTRB(18,18,18,140),children:[
+ Row(children:[const Expanded(child:Text('Food & shops',style:TextStyle(fontSize:25,fontWeight:FontWeight.w900))),IconButton(onPressed:()=>Navigator.push(context,MaterialPageRoute(builder:(_)=>const CartScreen())),icon:const Icon(Icons.shopping_bag_outlined))]),
+ TextField(controller:search,onChanged:(_)=>setState((){}),decoration:const InputDecoration(prefixIcon:Icon(Icons.search),hintText:'Search food, stores...')),
+ const SizedBox(height:14),
+ SegmentedButton<String>(segments:const[ButtonSegment(value:'all',label:Text('All')),ButtonSegment(value:'food',label:Text('Restaurants')),ButtonSegment(value:'shops',label:Text('Supermarkets'))],selected:{storeType},onSelectionChanged:(v){storeType=v.first;reload();}),
+ const SizedBox(height:12),
+ Wrap(spacing:8,children:['All','Rice','Shawarma','Burgers','Pizza','Local','Drinks','Groceries','Household'].map((x)=>ChoiceChip(label:Text(x),selected:category==x,onSelected:(_)=>setState(()=>category=x))).toList()),
+ const SizedBox(height:12),
+ FutureBuilder<List<CustomerStore>>(future:stores,builder:(context,snapshot){
+  if(snapshot.connectionState==ConnectionState.waiting)return const Column(children:[StoreCardSkeleton(),StoreCardSkeleton()]);
+  if(snapshot.hasError)return TextButton(onPressed:reload,child:const Text('Retry loading stores'));
+  var rows=snapshot.data??[];
+  if(['Rice','Shawarma','Burgers','Pizza','Local'].contains(category)){final q=category.toLowerCase();rows=rows.where((x)=>x.items.any((i)=>(i['category']??'').toString().toLowerCase().contains(q)||(i['name']??'').toString().toLowerCase().contains(q))).toList();}
+  if(['Drinks','Groceries','Household'].contains(category)){final q=category.toLowerCase();rows=rows.where((x)=>x.type.toLowerCase().contains(q)||x.items.any((i)=>(i['category']??'').toString().toLowerCase().contains(q))).toList();}
+  final q=search.text.trim().toLowerCase();
+  if(q.isNotEmpty)rows=rows.where((x)=>x.name.toLowerCase().contains(q)||x.address.toLowerCase().contains(q)||x.items.any((i)=>(i['name']??'').toString().toLowerCase().contains(q))).toList();
+  if(rows.isEmpty)return Column(children:[const SizedBox(height:28),const Icon(Icons.storefront_outlined,size:50,color:ZenzoraTheme.muted),const SizedBox(height:10),const Text('No stores found',style:TextStyle(fontWeight:FontWeight.w800)),TextButton(onPressed:(){search.clear();setState(()=>category='All');},child:const Text('Clear filters'))]);
+  return Column(children:rows.map((x)=>StoreTile(store:x)).toList());
+ }),
  ]);
 }
 
