@@ -232,10 +232,149 @@ class _RideTabState extends State<RideTab>{
  @override Widget build(BuildContext context)=>ListView(padding:const EdgeInsets.all(20),children:[const Text('Book a ride',style:TextStyle(fontSize:25,fontWeight:FontWeight.w900)),const SizedBox(height:18),TextField(controller:from,decoration:const InputDecoration(labelText:'Pickup location')),const SizedBox(height:12),TextField(controller:to,decoration:const InputDecoration(labelText:'Destination')),const SizedBox(height:15),for(final x in {'cash':'Cash','paystack':'Paystack','wallet':'Wallet'}.entries)RadioListTile<String>(value:x.key,groupValue:method,title:Text(x.value),onChanged:(v)=>setState(()=>method=v!)),FilledButton(onPressed:busy?null:()=>request('quote'),child:const Text('Calculate Fare')),if(quote!=null)...[const SizedBox(height:16),Text(ngn(quote!['estimated_fare']),style:const TextStyle(fontSize:28,fontWeight:FontWeight.w900)),Text('${quote!['distance_km']} km • ${quote!['estimated_duration_minutes']} min'),FilledButton(onPressed:busy?null:()=>request('create'),child:const Text('Book Ride'))]]);
 }
 
-class ProfileTab extends StatelessWidget{const ProfileTab({super.key});@override Widget build(BuildContext context){if(supabase.auth.currentUser==null)return ListView(padding:const EdgeInsets.all(20),children:[const Text('Browsing as guest',style:TextStyle(fontSize:25,fontWeight:FontWeight.w900)),const Text('Sign in to save addresses, use your wallet and place orders.'),FilledButton(onPressed:()=>supabase.auth.signOut(),child:const Text('Return to sign in'))]);return FutureBuilder<Map<String,dynamic>?>(future:CustomerData.profile(),builder:(c,s){final p=s.data??{};final n=(p['full_name']??Supabase.instance.client.auth.currentUser?.userMetadata?['full_name']??'Zenzora customer').toString();return ListView(padding:const EdgeInsets.all(20),children:[const Text('Profile',style:TextStyle(fontSize:25,fontWeight:FontWeight.w900)),const SizedBox(height:20),ListTile(leading:const CircleAvatar(child:Icon(Icons.person)),title:Text(n,style:const TextStyle(fontWeight:FontWeight.w900)),subtitle:Text(Supabase.instance.client.auth.currentUser?.email??'')),for(final x in {'My Profile':Icons.person_outline,'My Addresses':Icons.location_on_outlined,'Wallet':Icons.account_balance_wallet_outlined,'Activity & Orders':Icons.receipt_long_outlined}.entries)ListTile(leading:Icon(x.value,color:ZenzoraTheme.green),title:Text(x.key),onTap:(){if(x.key=='Wallet')Navigator.push(context,MaterialPageRoute(builder:(_)=>const WalletScreen()));else if(x.key=='Activity & Orders')Navigator.push(context,MaterialPageRoute(builder:(_)=>const ActivityScreen()));else if(x.key=='My Profile')Navigator.push(context,MaterialPageRoute(builder:(_)=>const EditProfileScreen()));else Navigator.push(context,MaterialPageRoute(builder:(_)=>const AddressScreen()));}),ListTile(leading:const Icon(Icons.logout),title:const Text('Sign out'),onTap:()=>Supabase.instance.client.auth.signOut())]);});}}
+class ProfileTab extends StatelessWidget {
+  const ProfileTab({super.key});
+  @override
+  Widget build(BuildContext context) {
+    if (supabase.auth.currentUser == null) {
+      return ListView(
+        padding: const EdgeInsets.all(20),
+        children: [
+          const Text('Browsing as guest', style: TextStyle(fontSize: 25, fontWeight: FontWeight.w900)),
+          const Text('Sign in to save addresses, use your wallet and place orders.'),
+          FilledButton(
+            onPressed: () => supabase.auth.signOut(),
+            child: const Text('Return to sign in'),
+          ),
+        ],
+      );
+    }
+    return FutureBuilder<Map<String, dynamic>?>(
+      future: CustomerData.profile(),
+      builder: (context, snapshot) {
+        final profile = snapshot.data ?? {};
+        final name = (profile['full_name'] ??
+            supabase.auth.currentUser?.userMetadata?['full_name'] ??
+            'Zenzora customer').toString();
+        return ListView(
+          padding: const EdgeInsets.all(20),
+          children: [
+            const Text('Profile', style: TextStyle(fontSize: 25, fontWeight: FontWeight.w900)),
+            const SizedBox(height: 20),
+            ListTile(
+              leading: const CircleAvatar(child: Icon(Icons.person)),
+              title: Text(name, style: const TextStyle(fontWeight: FontWeight.w900)),
+              subtitle: Text(supabase.auth.currentUser?.email ?? ''),
+            ),
+            ListTile(
+              leading: const Icon(Icons.person_outline, color: ZenzoraTheme.green),
+              title: const Text('My Profile'),
+              onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const EditProfileScreen())),
+            ),
+            ListTile(
+              leading: const Icon(Icons.location_on_outlined, color: ZenzoraTheme.green),
+              title: const Text('My Addresses'),
+              onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const AddressScreen())),
+            ),
+            ListTile(
+              leading: const Icon(Icons.account_balance_wallet_outlined, color: ZenzoraTheme.green),
+              title: const Text('Wallet'),
+              onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const WalletScreen())),
+            ),
+            ListTile(
+              leading: const Icon(Icons.receipt_long_outlined, color: ZenzoraTheme.green),
+              title: const Text('Activity & Orders'),
+              onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const ActivityScreen())),
+            ),
+            ListTile(
+              leading: const Icon(Icons.logout),
+              title: const Text('Sign out'),
+              onTap: () => supabase.auth.signOut(),
+            ),
+          ],
+        );
+      },
+    );
+  }
+}
 
-class WalletScreen extends StatefulWidget{const WalletScreen({super.key});@override State<WalletScreen> createState()=>_WalletScreenState();}
-class _WalletScreenState extends State<WalletScreen>{final amount=TextEditingController();late Future<Map<String,dynamic>?> balance;@override void initState(){super.initState();balance=CustomerData.wallet();}@override void dispose(){amount.dispose();super.dispose();}@override Widget build(BuildContext context)=>Scaffold(appBar:AppBar(title:const Text('Wallet')),body:FutureBuilder<Map<String,dynamic>?>(future:balance,builder:(c,s)=>ListView(padding:const EdgeInsets.all(20),children:[const Text('Available balance'),Text(ngn(s.data?['balance']??0),style:const TextStyle(fontSize:30,fontWeight:FontWeight.w900)),TextField(controller:amount,keyboardType:TextInputType.number,decoration:const InputDecoration(labelText:'Top-up amount (₦)')),FilledButton(onPressed:()async{try{final r=await supabase.functions.invoke('wallet-paystack',body:{'action':'initialize','amount':int.parse(amount.text),'platform':'native'});final d=Map<String,dynamic>.from(r.data);if(r.status>=400)throw Exception(d['error']);await launchUrl(Uri.parse(d['authorization_url']),mode:LaunchMode.externalApplication);if(mounted)ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('Complete payment in your browser, then return to Zenzora.')));}catch(e){ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text(e.toString())));}},child:const Text('Add Money with Paystack'))])));}
+class WalletScreen extends StatefulWidget {
+  const WalletScreen({super.key});
+  @override
+  State<WalletScreen> createState() => _WalletScreenState();
+}
+class _WalletScreenState extends State<WalletScreen> {
+  final amount = TextEditingController();
+  late Future<Map<String, dynamic>?> balance;
+  @override
+  void initState() {
+    super.initState();
+    balance = CustomerData.wallet();
+  }
+  @override
+  void dispose() {
+    amount.dispose();
+    super.dispose();
+  }
+  Future<void> topUp() async {
+    try {
+      final value = int.tryParse(amount.text);
+      if (value == null || value < 500) {
+        if (mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(content: Text('Enter an amount of at least ₦500.')),
+          );
+        }
+        return;
+      }
+      final response = await supabase.functions.invoke(
+        'wallet-paystack',
+        body: {'action': 'initialize', 'amount': value, 'platform': 'native'},
+      );
+      final data = Map<String, dynamic>.from(response.data);
+      if (response.status >= 400) throw Exception(data['error'] ?? 'Could not start wallet top-up.');
+      await launchUrl(
+        Uri.parse(data['authorization_url'].toString()),
+        mode: LaunchMode.externalApplication,
+      );
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Complete payment in your browser, then return to Zenzora.')),
+      );
+    } catch (error) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(error.toString())),
+      );
+    }
+  }
+  @override
+  Widget build(BuildContext context) => Scaffold(
+    appBar: AppBar(title: const Text('Wallet')),
+    body: FutureBuilder<Map<String, dynamic>?>(
+      future: balance,
+      builder: (context, snapshot) => ListView(
+        padding: const EdgeInsets.all(20),
+        children: [
+          const Text('Available balance'),
+          Text(
+            ngn(snapshot.data?['balance'] ?? 0),
+            style: const TextStyle(fontSize: 30, fontWeight: FontWeight.w900),
+          ),
+          TextField(
+            controller: amount,
+            keyboardType: TextInputType.number,
+            decoration: const InputDecoration(labelText: 'Top-up amount (₦)'),
+          ),
+          FilledButton(
+            onPressed: topUp,
+            child: const Text('Add Money with Paystack'),
+          ),
+        ],
+      ),
+    ),
+  );
+}
 
 class ActivityScreen extends StatelessWidget{const ActivityScreen({super.key});@override Widget build(BuildContext context)=>Scaffold(appBar:AppBar(title:const Text('Activity')),body:FutureBuilder<List<Map<String,dynamic>>>(future:CustomerData.activity(),builder:(c,s){if(s.connectionState==ConnectionState.waiting)return const Center(child:CircularProgressIndicator());final rows=s.data??[];if(rows.isEmpty)return const Center(child:Text('Your orders will appear here.'));return ListView(children:rows.map((r)=>ListTile(title:Text(r['order_number']??'Order'),subtitle:Text('${r['status']} • ${r['created_at']}'),trailing:Text(ngn(r['total']),style:const TextStyle(fontWeight:FontWeight.w900)))).toList());}));}
 
