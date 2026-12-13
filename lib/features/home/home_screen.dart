@@ -20,9 +20,7 @@ class _HomeScreenState extends State<HomeScreen> {
 
   Future<List<Map<String, dynamic>>> loadStores() async {
     final rows = await Supabase.instance.client
-        .from('customer_vendor_directory')
-        .select('id,store_name,address,is_open,store_logo_url,store_type,accepting_orders')
-        .order('store_name');
+        .rpc('get_customer_vendor_directory');
     return List<Map<String, dynamic>>.from(rows);
   }
 
