@@ -121,7 +121,7 @@ class _CheckoutScreenState extends State<CheckoutScreen>{
   if(a['lat']==null||a['lng']==null){ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('This saved address needs a map pin.')));return;}
   setState(()=>busy=true);
   try{
-   final user=supabase.auth.currentUser!;final p=await CustomerData.profile();
+   final user=supabase.auth.currentUser;if(user==null)throw Exception('Sign in before placing an order.');final p=await CustomerData.profile();
    final name=(p?['full_name']??user.userMetadata?['full_name']??'').toString(),phone=(p?['phone']??'').toString();
    if(name.isEmpty||phone.isEmpty)throw Exception('Complete your name and phone in Profile first.');
    final cart=CustomerCart.instance;
@@ -166,12 +166,46 @@ class ActivityScreen extends StatelessWidget{const ActivityScreen({super.key});@
 class EditProfileScreen extends StatefulWidget{const EditProfileScreen({super.key});@override State<EditProfileScreen> createState()=>_EditProfileScreenState();}
 class _EditProfileScreenState extends State<EditProfileScreen>{final n=TextEditingController(),p=TextEditingController();@override void initState(){super.initState();CustomerData.profile().then((x){n.text=x?['full_name']??'';p.text=x?['phone']??'';});}@override Widget build(BuildContext context)=>Scaffold(appBar:AppBar(title:const Text('My Profile')),body:ListView(padding:const EdgeInsets.all(20),children:[TextField(controller:n,decoration:const InputDecoration(labelText:'Full name')),TextField(controller:p,decoration:const InputDecoration(labelText:'Phone')),FilledButton(onPressed:()async{await supabase.from('customer_profiles').upsert({'id':CustomerData.userId,'full_name':n.text.trim(),'phone':p.text.trim(),'email':supabase.auth.currentUser?.email},onConflict:'id');if(context.mounted)ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('Profile saved')));},child:const Text('Save'))]));}
 
-class AddressScreen extends StatelessWidget{const AddressScreen({super.key});@override Widget build(BuildContext context)=>Scaffold(appBar:AppBar(title:const Text('My Addresses')),body:FutureBuilder<List<Map<String,dynamic>>>(future:CustomerData.addresses(),builder:(c,s){final rows=s.data??[];if(rows.isEmpty)return const Center(child:Text('No saved addresses. Add a map-pinned address from the customer web app.'));return ListView(children:rows.map((a)=>ListTile(title:Text(a['label']??'Address'),subtitle:Text(a['address']),leading:const Icon(Icons.location_on,color:ZenzoraTheme.green))).toList());}));}
 
-class _CartButton extends StatelessWidget{
- const _CartButton({required this.onTap});final VoidCallback onTap;
- @override Widget build(BuildContext context)=>Stack(clipBehavior:Clip.none,children:[
-  IconButton(onPressed:onTap,icon:const Icon(Icons.shopping_bag_outlined)),
-  if(CustomerCart.instance.count>0)Positioned(right:0,top:0,child:PopInBadge(count:CustomerCart.instance.count)),
- ]);
+class AddressScreen extends StatefulWidget{const AddressScreen({super.key});@override State<AddressScreen> createState()=>_AddressScreenState();}
+class _AddressScreenState extends State<AddressScreen>{
+ late Future<List<Map<String,dynamic>>> future;
+ @override void initState(){super.initState();future=CustomerData.addresses();}
+ Future<void> reload()async{setState(()=>future=CustomerData.addresses());await future;}
+ Future<void> editor({Map<String,dynamic>? row})async{
+  final label=TextEditingController(text:row?['label']?.toString()??'Home');
+  final address=TextEditingController(text:row?['address']?.toString()??'');
+  final lat=TextEditingController(text:row?['lat']?.toString()??'');
+  final lng=TextEditingController(text:row?['lng']?.toString()??'');
+  final ok=await showDialog<bool>(context:context,builder:(ctx)=>AlertDialog(title:Text(row==null?'Add address':'Edit address'),content:SingleChildScrollView(child:Column(mainAxisSize:MainAxisSize.min,children:[
+   TextField(controller:label,decoration:const InputDecoration(labelText:'Label (Home, Work...)')),
+   TextField(controller:address,decoration:const InputDecoration(labelText:'Full delivery address')),
+   TextField(controller:lat,keyboardType:TextInputType.number,decoration:const InputDecoration(labelText:'Map latitude')),
+   TextField(controller:lng,keyboardType:TextInputType.number,decoration:const InputDecoration(labelText:'Map longitude')),
+   const SizedBox(height:8),const Text('Add the map coordinates for accurate delivery pricing.',style:TextStyle(color:ZenzoraTheme.muted,fontSize:12)),
+  ])),actions:[TextButton(onPressed:()=>Navigator.pop(ctx,false),child:const Text('Cancel')),FilledButton(onPressed:()=>Navigator.pop(ctx,true),child:const Text('Save'))]));
+  if(ok==true){
+   final x=double.tryParse(lat.text),y=double.tryParse(lng.text);
+   if(label.text.trim().isEmpty||address.text.trim().isEmpty||x==null||y==null||x.abs()>90||y.abs()>180){
+    if(mounted)ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('Enter a label, address and valid map coordinates.')));
+   }else{
+    final values={'label':label.text.trim(),'address':address.text.trim(),'lat':x,'lng':y,'customer_id':CustomerData.userId,'updated_at':DateTime.now().toIso8601String()};
+    if(row==null){final existing=await CustomerData.addresses();values['is_default']=existing.isEmpty;await supabase.from('customer_addresses').insert(values);}
+    else{await supabase.from('customer_addresses').update(values).eq('id',row['id']).eq('customer_id',CustomerData.userId);}
+    await reload();
+   }
+  }
+  label.dispose();address.dispose();lat.dispose();lng.dispose();
+ }
+ @override Widget build(BuildContext context)=>Scaffold(appBar:AppBar(title:const Text('My Addresses')),floatingActionButton:FloatingActionButton.extended(onPressed:()=>editor(),backgroundColor:ZenzoraTheme.green,foregroundColor:Colors.white,icon:const Icon(Icons.add),label:const Text('Add address')),body:FutureBuilder<List<Map<String,dynamic>>>(future:future,builder:(ctx,s){
+  if(s.connectionState==ConnectionState.waiting)return const Center(child:CircularProgressIndicator());
+  if(s.hasError)return const Center(child:Text('Could not load saved addresses.'));
+  final rows=s.data??[];
+  if(rows.isEmpty)return const Center(child:Text('Add your first delivery address and map coordinates.'));
+  return ListView(children:rows.map((a)=>ListTile(leading:const Icon(Icons.location_on,color:ZenzoraTheme.green),title:Text(a['label']??'Address'),subtitle:Text(a['address']),onTap:()=>editor(row:a),trailing:PopupMenuButton<String>(onSelected:(v)async{
+   if(v=='edit')await editor(row:a);
+   if(v=='delete'){await supabase.from('customer_addresses').delete().eq('id',a['id']).eq('customer_id',CustomerData.userId);await reload();}
+   if(v=='default'){await supabase.from('customer_addresses').update({'is_default':false}).eq('customer_id',CustomerData.userId);await supabase.from('customer_addresses').update({'is_default':true}).eq('id',a['id']).eq('customer_id',CustomerData.userId);await reload();}
+  },itemBuilder:(_)=>const [PopupMenuItem(value:'edit',child:Text('Edit')),PopupMenuItem(value:'default',child:Text('Make default')),PopupMenuItem(value:'delete',child:Text('Delete'))]))).toList());
+ }));
 }
