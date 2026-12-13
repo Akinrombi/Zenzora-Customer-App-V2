@@ -89,7 +89,7 @@ class StoreTile extends StatelessWidget{
   return PremiumTiltCard(child:Card(elevation:0,margin:const EdgeInsets.only(bottom:14),clipBehavior:Clip.antiAlias,shape:RoundedRectangleBorder(borderRadius:BorderRadius.circular(19),side:const BorderSide(color:ZenzoraTheme.border)),child:InkWell(onTap:()=>Navigator.push(context,MaterialPageRoute(builder:(_)=>VendorScreen(store:store))),child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
    Stack(children:[Image.network(url,height:165,width:double.infinity,fit:BoxFit.cover,errorBuilder:(_,__,___)=>Image.network(foodFallback,height:165,width:double.infinity,fit:BoxFit.cover)),Positioned(left:12,top:12,child:Chip(avatar:const Icon(Icons.star,color:Color(0xFFFFB020),size:16),label:const Text('4.5'))),Positioned(right:12,bottom:12,child:Chip(label:const Text('20–30 min'),backgroundColor:Colors.white))]),
    Padding(padding:const EdgeInsets.all(14),child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[Text(store.name,style:const TextStyle(fontSize:17,fontWeight:FontWeight.w900)),const SizedBox(height:4),Text('${store.address} • ${store.open?'Open now':'Closed'}',style:const TextStyle(color:ZenzoraTheme.muted)),Text('${store.items.length} available menu items',style:const TextStyle(color:ZenzoraTheme.muted,fontSize:12))]))
-  ])));
+  ]))));
  }
 }
 
@@ -135,7 +135,7 @@ class _CheckoutScreenState extends State<CheckoutScreen>{
     final verify=await supabase.functions.invoke('paystack-verify',body:{'reference':pay['reference']});final v=Map<String,dynamic>.from(verify.data);
     if(verify.status>=400||v['success']!=true)throw Exception(v['error']??'Payment is not confirmed yet. Your order is still awaiting payment.');
    }
-   cart.clear();if(mounted)showDialog(context:context,builder:(_)=>AlertDialog(title:const Icon(Icons.check_circle,color:ZenzoraTheme.green,size:70),content:Text('Your food don land soon!\nOrder: $order'),actions:[TextButton(onPressed:()=>Navigator.pop(context),child:const Text('Done'))]));
+   cart.clear();if(mounted)showDialog(context:context,builder:(_)=>AlertDialog(content:Column(mainAxisSize:MainAxisSize.min,children:[const AnimatedSuccessCheck(size:86),const SizedBox(height:12),const Text('Your food don land soon!',style:TextStyle(fontSize:18,fontWeight:FontWeight.w900)),Text('Order: $order')]),actions:[TextButton(onPressed:()=>Navigator.pop(context),child:const Text('Done'))]));
   }catch(e){if(mounted)ScaffoldMessenger.of(context).showSnackBar(SnackBar(backgroundColor:ZenzoraTheme.danger,content:Text(e.toString())));}
   finally{if(mounted)setState(()=>busy=false);}
  }
