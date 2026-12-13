@@ -429,7 +429,37 @@ class _WalletScreenState extends State<WalletScreen> {
   );
 }
 
-class ActivityScreen extends StatelessWidget{const ActivityScreen({super.key});@override Widget build(BuildContext context)=>Scaffold(appBar:AppBar(title:const Text('Activity')),body:FutureBuilder<List<Map<String,dynamic>>>(future:CustomerData.activity(),builder:(c,s){if(s.connectionState==ConnectionState.waiting)return const Center(child:CircularProgressIndicator());final rows=s.data??[];if(rows.isEmpty)return const Center(child:Text('Your orders will appear here.'));return ListView(children:rows.map((r)=>ListTile(title:Text(r['order_number']??'Order'),subtitle:Text('${r['status']} • ${r['created_at']}'),trailing:Text(ngn(r['total']),style:const TextStyle(fontWeight:FontWeight.w900)))).toList());}));}
+class ActivityScreen extends StatelessWidget{
+ const ActivityScreen({super.key});
+ @override Widget build(BuildContext context)=>Scaffold(
+  appBar:AppBar(title:const Text('Activity')),
+  body:FutureBuilder<List<Map<String,dynamic>>>(
+   future:CustomerData.activity(),
+   builder:(context,s){
+    if(s.connectionState==ConnectionState.waiting)return const Center(child:CircularProgressIndicator());
+    if(s.hasError)return const Center(child:Text('Could not load your orders.'));
+    final rows=s.data??[];
+    if(rows.isEmpty)return const Center(child:Text('Your orders will appear here.'));
+    return ListView(padding:const EdgeInsets.all(12),children:rows.map((r){
+     final deliveredAt=DateTime.tryParse(r['delivered_at']?.toString()??'');
+     final eligible=r['status']=='delivered'&&r['payment_status']=='paid'&&deliveredAt!=null&&DateTime.now().difference(deliveredAt)<=const Duration(minutes:30);
+     return Card(child:Padding(padding:const EdgeInsets.symmetric(vertical:8,horizontal:10),child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
+      ListTile(contentPadding:EdgeInsets.zero,title:Text(r['order_number']??'Order',style:const TextStyle(fontWeight:FontWeight.w900)),
+       subtitle:Text('${r['status']} • ${r['created_at']}'),trailing:Text(ngn(r['total']),style:const TextStyle(fontWeight:FontWeight.w900))),
+      if(eligible)Align(alignment:Alignment.centerRight,child:TextButton.icon(
+       onPressed:()=>_reportMissing(context,r),icon:const Icon(Icons.report_gmailerrorred_outlined,color:Colors.red),
+       label:const Text('Report Missing Item',style:TextStyle(color:Colors.red,fontWeight:FontWeight.w800)),
+      )),
+     ])));
+    }).toList());
+   },
+  ),
+ );
+ Future<void> _reportMissing(BuildContext context,Map<String,dynamic> order)async{
+  final result=await showModalBottomSheet<Map<String,dynamic>>(context:context,isScrollControlled:true,backgroundColor:Colors.transparent,builder:(_)=>ReportMissingItemSheet(order:order));
+  if(result!=null&&context.mounted)ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text(result['message']?.toString()??'Your report was sent.')));
+ }
+}
 
 class EditProfileScreen extends StatefulWidget{const EditProfileScreen({super.key});@override State<EditProfileScreen> createState()=>_EditProfileScreenState();}
 class _EditProfileScreenState extends State<EditProfileScreen>{final n=TextEditingController(),p=TextEditingController();@override void initState(){super.initState();CustomerData.profile().then((x){n.text=x?['full_name']??'';p.text=x?['phone']??'';});}@override Widget build(BuildContext context)=>Scaffold(appBar:AppBar(title:const Text('My Profile')),body:ListView(padding:const EdgeInsets.all(20),children:[TextField(controller:n,decoration:const InputDecoration(labelText:'Full name')),TextField(controller:p,decoration:const InputDecoration(labelText:'Phone')),FilledButton(onPressed:()async{await supabase.from('customer_profiles').upsert({'id':CustomerData.userId,'full_name':n.text.trim(),'phone':p.text.trim(),'email':supabase.auth.currentUser?.email},onConflict:'id');if(context.mounted)ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('Profile saved')));},child:const Text('Save'))]));}
@@ -570,6 +600,69 @@ class _OrderChangeRequestSheetState extends State<OrderChangeRequestSheet>{
      if(_remaining>Duration.zero)Padding(padding:const EdgeInsets.only(top:9),child:SizedBox(width:double.infinity,height:50,child:OutlinedButton(onPressed:_busy?null:()=>_respond('cancel'),style:OutlinedButton.styleFrom(foregroundColor:Colors.red,side:const BorderSide(color:Colors.red)),child:Text('Cancel full order · Refund ${_money(_refund)}',style:const TextStyle(fontWeight:FontWeight.w900))))),
      if(_remaining==Duration.zero)Padding(padding:const EdgeInsets.only(top:9),child:SizedBox(width:double.infinity,height:48,child:OutlinedButton(onPressed:()=>Navigator.of(context).pop(),child:const Text('Close')))),
      const SizedBox(height:6),const Text('Your refund will be credited to your Zenzora Wallet. The vendor cannot move this order to pickup while a decision is pending.',textAlign:TextAlign.center,style:TextStyle(fontSize:10,color:ZenzoraTheme.muted)),
+    ])),
+   ]),
+  )));
+ }
+}
+
+
+class ReportMissingItemSheet extends StatefulWidget{
+ const ReportMissingItemSheet({super.key,required this.order});
+ final Map<String,dynamic> order;
+ @override State<ReportMissingItemSheet> createState()=>_ReportMissingItemSheetState();
+}
+class _ReportMissingItemSheetState extends State<ReportMissingItemSheet>{
+ final Set<String> _selected={};String _reason='Item missing from bag';bool _busy=false;String? _error;
+ List<Map<String,dynamic>> get _items=>(widget.order['items'] as List? ?? const []).whereType<Map>().map((e)=>Map<String,dynamic>.from(e)).where((e)=>(e['id']??e['menu_item_id'])!=null).toList();
+ String _itemId(Map<String,dynamic> item)=>(item['id']??item['menu_item_id']).toString();
+ int _qty(Map<String,dynamic> item)=>int.tryParse('${item['quantity']??item['qty']??1}')??1;
+ double _price(Map<String,dynamic> item)=>double.tryParse('${item['unit_price']??item['price']??0}')??0;
+ String _money(double value)=>'₦${value.toStringAsFixed(0).replaceAllMapped(RegExp(r'(\d)(?=(\d{3})+(?!\d))'),(m)=>'${m[1]},')}';
+
+ Future<void> _submit()async{
+  if(_selected.isEmpty){setState(()=>_error='Select at least one missing item.');return;}
+  setState(()=>_busy=true);_error=null;
+  try{
+   final missing=_items.where((item)=>_selected.contains(_itemId(item))).map((item)=>{'item_id':_itemId(item),'quantity':_qty(item)}).toList();
+   final result=await supabase.rpc('customer_report_missing_items',params:{'p_order_id':widget.order['id'],'p_missing_items':missing,'p_reason':_reason});
+   final data=result is Map?Map<String,dynamic>.from(result):<String,dynamic>{};
+   if(data['id']==null)throw Exception('Your report could not be submitted.');
+   if(!mounted)return;
+   Navigator.of(context).pop({'success':true,'message':'Report sent. The vendor has 10 minutes to respond; otherwise your refund is credited automatically.'});
+  }catch(error){if(mounted)setState(()=>_error=error.toString().replaceFirst('Exception: ',''));}
+  finally{if(mounted)setState(()=>_busy=false);}
+ }
+
+ @override Widget build(BuildContext context){
+  final bottom=MediaQuery.of(context).viewInsets.bottom;
+  return SafeArea(child:Padding(padding:EdgeInsets.only(bottom:bottom),child:Container(
+   constraints:BoxConstraints(maxHeight:MediaQuery.of(context).size.height*.85),
+   decoration:const BoxDecoration(color:Colors.white,borderRadius:BorderRadius.vertical(top:Radius.circular(22))),
+   child:Column(mainAxisSize:MainAxisSize.min,children:[
+    Padding(padding:const EdgeInsets.only(top:10),child:Container(width:42,height:4,decoration:BoxDecoration(color:const Color(0xFFD8DDE2),borderRadius:BorderRadius.circular(10)))),
+    Flexible(child:ListView(padding:const EdgeInsets.fromLTRB(20,18,20,24),shrinkWrap:true,children:[
+     const Text('Report a missing item',style:TextStyle(fontSize:20,fontWeight:FontWeight.w900)),
+     const SizedBox(height:5),Text('Order ${widget.order['order_number']??''} · Report within 30 minutes of delivery.',style:const TextStyle(fontSize:12,color:ZenzoraTheme.muted)),
+     const SizedBox(height:14),
+     ..._items.map((item)=>CheckboxListTile(value:_selected.contains(_itemId(item)),
+      onChanged:(value)=>setState(()=>value==true?_selected.add(_itemId(item)):_selected.remove(_itemId(item))),
+      contentPadding:EdgeInsets.zero,controlAffinity:ListTileControlAffinity.leading,
+      title:Text('${_qty(item)} × ${item['name']??item['item_name']??'Item'}',style:const TextStyle(fontWeight:FontWeight.w800)),
+      subtitle:Text('${_money(_price(item))} each'))),
+     const SizedBox(height:8),
+     DropdownButtonFormField<String>(value:_reason,decoration:const InputDecoration(labelText:'Reason',border:OutlineInputBorder()),
+      items:const [
+       DropdownMenuItem(value:'Item missing from bag',child:Text('Item missing from bag')),
+       DropdownMenuItem(value:'Wrong item delivered',child:Text('Wrong item delivered')),
+       DropdownMenuItem(value:'Item quantity missing',child:Text('Item quantity missing')),
+      ],onChanged:(value)=>setState(()=>_reason=value??_reason)),
+     if(_error!=null)Padding(padding:const EdgeInsets.only(top:10),child:Text(_error!,style:const TextStyle(color:Colors.red,fontSize:12))),
+     const SizedBox(height:16),
+     SizedBox(width:double.infinity,height:52,child:FilledButton(onPressed:_busy?null:_submit,style:FilledButton.styleFrom(backgroundColor:ZenzoraTheme.green),
+      child:_busy?const SizedBox(width:18,height:18,child:CircularProgressIndicator(strokeWidth:2,color:Colors.white)):const Text('Send Missing Item Report',style:TextStyle(fontWeight:FontWeight.w900)))),
+     const SizedBox(height:8),
+     const Text('The vendor has 10 minutes to approve or dispute this report. If there is no response, Zenzora automatically credits the refund to your wallet.',textAlign:TextAlign.center,style:TextStyle(fontSize:10,color:ZenzoraTheme.muted)),
     ])),
    ]),
   )));
