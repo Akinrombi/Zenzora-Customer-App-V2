@@ -199,7 +199,7 @@ class _PremiumTiltCardState extends State<PremiumTiltCard> {
   Widget build(BuildContext context) => GestureDetector(
     onPanUpdate: (details) {
       setState(() {
-        _y = (_y + details.delta.dx * 0.003).clamp(-0.07, 0.07);
+        _y = (_y + details.delta.dx * 0.003).clamp(-0.07, 0.07).toDouble();
         _x = (_x - details.delta.dy * 0.003).clamp(-0.07, 0.07);
       });
     },
