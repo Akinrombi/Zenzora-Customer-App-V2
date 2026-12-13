@@ -12,7 +12,7 @@ Future<void> main() async {
   // Remote services must never prevent the first screen from appearing.
   if (supabaseUrl.isNotEmpty && supabaseKey.isNotEmpty) {
     try {
-      await Supabase.initialize(url: supabaseUrl, anonKey: supabaseKey);
+      await Supabase.initialize(url: supabaseUrl, publishableKey: supabaseKey);
       backendReady = true;
     } catch (error, stackTrace) {
       debugPrint('Supabase startup failed; opening offline mode: $error');
