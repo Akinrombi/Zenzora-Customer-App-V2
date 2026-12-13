@@ -66,14 +66,15 @@ class _FoodTabState extends State<FoodTab>{
   Row(children:[const Expanded(child:Text('Food & shops',style:TextStyle(fontSize:25,fontWeight:FontWeight.w900))),IconButton(onPressed:()=>Navigator.push(context,MaterialPageRoute(builder:(_)=>const CartScreen())),icon:const Icon(Icons.shopping_bag_outlined))]),
   TextField(controller:search,onChanged:(_)=>setState((){}),decoration:const InputDecoration(prefixIcon:Icon(Icons.search),hintText:'Search food, stores...')),
   const SizedBox(height:12),
-  Wrap(spacing:8,children:['All','Restaurants','Groceries','Drinks','Household'].map((x)=>ChoiceChip(label:Text(x),selected:category==x,onSelected:(_)=>setState(()=>category=x))).toList()),
+  Wrap(spacing:8,children:['All','Restaurants','Rice','Shawarma','Burgers','Pizza','Local','Drinks','Groceries','Household'].map((x)=>ChoiceChip(label:Text(x),selected:category==x,onSelected:(_)=>setState(()=>category=x))).toList()),
   const SizedBox(height:12),
   FutureBuilder<List<CustomerStore>>(future:stores,builder:(c,s){
    if(s.connectionState==ConnectionState.waiting)return const Column(children:[StoreCardSkeleton(),StoreCardSkeleton()]);
    if(s.hasError)return TextButton(onPressed:()=>setState(()=>stores=CustomerData.stores()),child:const Text('Retry loading stores'));
    var rows=s.data??[];
    if(category=='Restaurants')rows=rows.where((x)=>x.type=='restaurant').toList();
-   if(category!='All'&&category!='Restaurants')rows=rows.where((x)=>x.type!='restaurant').toList();
+   if(category=='Groceries'||category=='Drinks'||category=='Household')rows=rows.where((x)=>x.type!='restaurant').toList();
+   if(['Rice','Shawarma','Burgers','Pizza','Local'].contains(category)){final q=category.toLowerCase();rows=rows.where((x)=>x.items.any((i)=>(i['category']??'').toString().toLowerCase().contains(q)||(i['name']??'').toString().toLowerCase().contains(q))).toList();}
    final q=search.text.trim().toLowerCase();
    if(q.isNotEmpty)rows=rows.where((x)=>x.name.toLowerCase().contains(q)||x.address.toLowerCase().contains(q)||x.items.any((i)=>i['name'].toString().toLowerCase().contains(q))).toList();
    if(rows.isEmpty)return const Text('No matching stores found.');
@@ -87,8 +88,8 @@ class StoreTile extends StatelessWidget{
  @override Widget build(BuildContext context){
   final url=store.image??foodFallback;
   return PremiumTiltCard(child:Card(elevation:0,margin:const EdgeInsets.only(bottom:14),clipBehavior:Clip.antiAlias,shape:RoundedRectangleBorder(borderRadius:BorderRadius.circular(19),side:const BorderSide(color:ZenzoraTheme.border)),child:InkWell(onTap:()=>Navigator.push(context,MaterialPageRoute(builder:(_)=>VendorScreen(store:store))),child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
-   Stack(children:[Image.network(url,height:165,width:double.infinity,fit:BoxFit.cover,errorBuilder:(_,__,___)=>Image.network(foodFallback,height:165,width:double.infinity,fit:BoxFit.cover)),Positioned(left:12,top:12,child:Chip(avatar:const Icon(Icons.star,color:Color(0xFFFFB020),size:16),label:const Text('4.5'))),Positioned(right:12,bottom:12,child:Chip(label:const Text('20–30 min'),backgroundColor:Colors.white))]),
-   Padding(padding:const EdgeInsets.all(14),child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[Text(store.name,style:const TextStyle(fontSize:17,fontWeight:FontWeight.w900)),const SizedBox(height:4),Text('${store.address} • ${store.open?'Open now':'Closed'}',style:const TextStyle(color:ZenzoraTheme.muted)),Text('${store.items.length} available menu items',style:const TextStyle(color:ZenzoraTheme.muted,fontSize:12))]))
+   Stack(children:[Image.network(url,height:165,width:double.infinity,fit:BoxFit.cover,errorBuilder:(_,__,___)=>Image.network(foodFallback,height:165,width:double.infinity,fit:BoxFit.cover)),if(store.rating!=null)Positioned(left:12,top:12,child:Chip(avatar:const Icon(Icons.star,color:Color(0xFFFFB020),size:16),label:Text(store.rating!.toStringAsFixed(1))))]),
+   Padding(padding:const EdgeInsets.all(14),child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[Text(store.name,style:const TextStyle(fontSize:17,fontWeight:FontWeight.w900)),const SizedBox(height:4),Text('${store.address} • ${store.open?'Open now':'Closed'}',style:const TextStyle(color:ZenzoraTheme.muted)),Text('${store.items.length} available menu items • Delivery fee at checkout',style:const TextStyle(color:ZenzoraTheme.muted,fontSize:12))]))
   ]))));
  }
 }
