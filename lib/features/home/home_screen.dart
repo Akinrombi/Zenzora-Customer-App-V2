@@ -689,7 +689,7 @@ class ActivityScreen extends StatelessWidget{
     if(rows.isEmpty)return const Center(child:Text('Your orders will appear here.'));
     return ListView(padding:const EdgeInsets.all(12),children:rows.map((r){
      final deliveredAt=DateTime.tryParse(r['delivered_at']?.toString()??'');
-     final eligible=r['status']=='delivered'&&deliveredAt!=null&&!DateTime.now().isBefore(deliveredAt)&&DateTime.now().difference(deliveredAt)<=const Duration(minutes:30);
+     final eligible=r['status']=='delivered'&&r['payment_status']=='paid'&&deliveredAt!=null&&!DateTime.now().isBefore(deliveredAt)&&DateTime.now().difference(deliveredAt)<=const Duration(minutes:30);
      return Card(child:Padding(padding:const EdgeInsets.symmetric(vertical:8,horizontal:10),child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
       ListTile(contentPadding:EdgeInsets.zero,title:Text(r['order_number']??'Order',style:const TextStyle(fontWeight:FontWeight.w900)),
        subtitle:Text('${r['status']} • ${r['created_at']}'),trailing:Text(ngn(r['total']),style:const TextStyle(fontWeight:FontWeight.w900))),
