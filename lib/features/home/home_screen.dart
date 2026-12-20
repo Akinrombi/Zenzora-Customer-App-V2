@@ -747,8 +747,7 @@ class ReviewOrderSheet extends StatefulWidget{
  @override State<ReviewOrderSheet> createState()=>_ReviewOrderSheetState();
 }
 class _ReviewOrderSheetState extends State<ReviewOrderSheet>{
- int rating=5;final comment=TextEditingController();
- @override void dispose(){comment.dispose();super.dispose();}
+ int rating=5;}
  @override Widget build(BuildContext context)=>Padding(
   padding:EdgeInsets.only(left:20,right:20,top:24,bottom:MediaQuery.of(context).viewInsets.bottom+24),
   child:Column(mainAxisSize:MainAxisSize.min,crossAxisAlignment:CrossAxisAlignment.stretch,children:[
@@ -757,9 +756,8 @@ class _ReviewOrderSheetState extends State<ReviewOrderSheet>{
    const Text('How was your experience with this vendor?'),
    const SizedBox(height:10),
    Row(mainAxisAlignment:MainAxisAlignment.center,children:List.generate(5,(index)=>IconButton(onPressed:()=>setState(()=>rating=index+1),icon:Icon(index<rating?Icons.star:Icons.star_border,color:const Color(0xFFF5A623),size:34)))),
-   TextField(controller:comment,maxLines:3,maxLength:500,decoration:const InputDecoration(labelText:'Write a review (optional)',hintText:'Share what went well or what could improve')),
    const SizedBox(height:12),
-   FilledButton(onPressed:()=>Navigator.pop(context,{'rating':rating,'review_text':comment.text.trim()}),child:const Text('Submit review')),
+   FilledButton(onPressed:()=>Navigator.pop(context,{'rating':rating,'review_text':''}),child:const Text('Submit review')),
   ]),
  );
 }
