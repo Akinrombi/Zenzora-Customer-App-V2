@@ -7,6 +7,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import 'features/auth/auth_gate.dart';
 import 'theme/zenzora_theme.dart';
 import 'features/customer/customer_data.dart';
+import 'services/customer_push_notifications.dart';
 
 final zenzoraMessengerKey=GlobalKey<ScaffoldMessengerState>();
 
@@ -56,7 +57,7 @@ class _ZenzoraAppState extends State<ZenzoraApp>{
  }
  @override void dispose(){_subscription?.cancel();super.dispose();}
  @override Widget build(BuildContext context)=>ValueListenableBuilder<ThemeMode>(valueListenable:AppThemePreference.notifier,builder:(context,mode,_)=>MaterialApp(
-  title:'Zenzora',debugShowCheckedModeBanner:false,theme:ZenzoraTheme.light,darkTheme:ZenzoraTheme.dark,themeMode:mode,
+  title:'Zenzora',debugShowCheckedModeBanner:false,scaffoldMessengerKey:customerScaffoldMessengerKey,theme:ZenzoraTheme.light,darkTheme:ZenzoraTheme.dark,themeMode:mode,
   scaffoldMessengerKey:zenzoraMessengerKey,
   home:AuthGate(backendReady:widget.backendReady),
   builder:(context,child)=>Stack(fit:StackFit.expand,children:[
