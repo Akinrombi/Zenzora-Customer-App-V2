@@ -18,7 +18,9 @@ class ZenzoraTheme {
       elevation: 0,
     ),
     cardColor: const Color(0xFF1B2420),
-  );\n\n  static ThemeData get light {
+  );
+
+  static ThemeData get light {
     final scheme = ColorScheme.fromSeed(
       seedColor: green,
       primary: green,
