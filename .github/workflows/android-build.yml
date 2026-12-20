@@ -111,6 +111,7 @@ jobs:
         run: |
           python3 - <<'PY'
           import plistlib
+          import re
           from pathlib import Path
           p = Path('ios/Runner/Info.plist')
           data = plistlib.loads(p.read_bytes())
