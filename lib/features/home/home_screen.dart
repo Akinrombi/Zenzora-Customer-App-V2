@@ -229,8 +229,8 @@ class _CheckoutScreenState extends State<CheckoutScreen>{
   if(rows.isNotEmpty&&mounted){setState(()=>selected=rows.first['id'].toString());await calculateQuote(rows.first);}
  }
  Future<void> calculateQuote(Map<String,dynamic> address)async{
-  if(address['lat']==null||address['lng']==null){setState(()=>{quote=null;quoteError='This saved address needs a map pin. Edit the address to choose one.';});return;}
-  setState(()=>{quoting=true;quote=null;quoteError=null;});
+  if(address['lat']==null||address['lng']==null){setState((){quote=null;quoteError='This saved address needs a map pin. Edit the address to choose one.';});return;}
+  setState((){quoting=true;quote=null;quoteError=null;});
   try{
    final response=await supabase.functions.invoke('create-customer-order',body:{
     'action':'quote','vendor_id':CustomerCart.instance.vendorId,
@@ -330,7 +330,7 @@ class _CheckoutScreenState extends State<CheckoutScreen>{
      ListTile(contentPadding:EdgeInsets.zero,title:const Text('Delivery fee'),trailing:Text(ngn(quote!['delivery_fee']))),
      ListTile(contentPadding:EdgeInsets.zero,title:const Text('Items subtotal'),trailing:Text(ngn(CustomerCart.instance.subtotal))),
      const Divider(),
-     ListTile(contentPadding:EdgeInsets.zero,title:const Text('Estimated total before eligible member discounts',style:TextStyle(fontWeight:FontWeight.w900)),trailing:Text(ngn(CustomerCart.instance.subtotal+num.tryParse(quote!['delivery_fee'].toString())!.toDouble()),style:const TextStyle(fontWeight:FontWeight.w900))),
+     ListTile(contentPadding:EdgeInsets.zero,title:const Text('Estimated total before eligible member discounts',style:TextStyle(fontWeight:FontWeight.w900)),trailing:Text(ngn(CustomerCart.instance.subtotal+(double.tryParse(quote!['delivery_fee'].toString())??0)),style:const TextStyle(fontWeight:FontWeight.w900))),
     ]else if(!quoting&&quoteError==null)const Text('Choose an address to calculate the delivery fee.'),
    ]))),
    const SizedBox(height:16),
