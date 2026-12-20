@@ -444,6 +444,7 @@ class ProfileTab extends StatelessWidget {
  _ProfileRow(icon:Icons.location_on_outlined,title:'My Addresses',tap:()=>Navigator.push(context,MaterialPageRoute(builder:(_)=>const AddressScreen()))),
  _ProfileRow(icon:Icons.account_balance_wallet_outlined,title:'Wallet',tap:()=>Navigator.push(context,MaterialPageRoute(builder:(_)=>const WalletScreen()))),
  _ProfileRow(icon:Icons.receipt_long_outlined,title:'Activity & Orders',tap:()=>Navigator.push(context,MaterialPageRoute(builder:(_)=>const ActivityScreen()))),
+ _ProfileRow(icon:Icons.directions_car_outlined,title:'Ride History',tap:()=>Navigator.push(context,MaterialPageRoute(builder:(_)=>const RideHistoryScreen()))),
  _ProfileRow(icon:Icons.notifications_none,title:'Notifications',tap:()=>Navigator.push(context,MaterialPageRoute(builder:(_)=>const NotificationsScreen()))),
  _ProfileRow(icon:Icons.credit_card_outlined,title:'Payment Methods',tap:()=>Navigator.push(context,MaterialPageRoute(builder:(_)=>const PaymentMethodsScreen()))),
  _ProfileRow(icon:Icons.support_agent_outlined,title:'Support',tap:()=>Navigator.push(context,MaterialPageRoute(builder:(_)=>const SupportScreen()))),
@@ -679,7 +680,7 @@ class ActivityScreen extends StatelessWidget{
     if(rows.isEmpty)return const Center(child:Text('Your orders will appear here.'));
     return ListView(padding:const EdgeInsets.all(12),children:rows.map((r){
      final deliveredAt=DateTime.tryParse(r['delivered_at']?.toString()??'');
-     final eligible=r['status']=='delivered'&&r['payment_status']=='paid'&&deliveredAt!=null&&!DateTime.now().isBefore(deliveredAt)&&DateTime.now().difference(deliveredAt)<=const Duration(minutes:30);
+     final eligible=r['status']=='delivered'&&deliveredAt!=null&&!DateTime.now().isBefore(deliveredAt)&&DateTime.now().difference(deliveredAt)<=const Duration(minutes:30);
      return Card(child:Padding(padding:const EdgeInsets.symmetric(vertical:8,horizontal:10),child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
       ListTile(contentPadding:EdgeInsets.zero,title:Text(r['order_number']??'Order',style:const TextStyle(fontWeight:FontWeight.w900)),
        subtitle:Text('${r['status']} • ${r['created_at']}'),trailing:Text(ngn(r['total']),style:const TextStyle(fontWeight:FontWeight.w900))),
@@ -698,8 +699,67 @@ class ActivityScreen extends StatelessWidget{
  }
 }
 
-class EditProfileScreen extends StatefulWidget{const EditProfileScreen({super.key});@override State<EditProfileScreen> createState()=>_EditProfileScreenState();}
-class _EditProfileScreenState extends State<EditProfileScreen>{final n=TextEditingController(),p=TextEditingController();@override void initState(){super.initState();CustomerData.profile().then((x){n.text=x?['full_name']??'';p.text=x?['phone']??'';});}@override Widget build(BuildContext context)=>Scaffold(appBar:AppBar(title:const Text('My Profile')),body:ListView(padding:const EdgeInsets.all(20),children:[TextField(controller:n,decoration:const InputDecoration(labelText:'Full name')),TextField(controller:p,decoration:const InputDecoration(labelText:'Phone')),FilledButton(onPressed:()async{await supabase.from('customer_profiles').upsert({'id':CustomerData.userId,'full_name':n.text.trim(),'phone':p.text.trim(),'email':supabase.auth.currentUser?.email},onConflict:'id');if(context.mounted)ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('Profile saved')));},child:const Text('Save'))]));}
+class RideHistoryScreen extends StatelessWidget{
+ const RideHistoryScreen({super.key});
+ Future<List<Map<String,dynamic>>> load()async{
+  final user=supabase.auth.currentUser;if(user==null)return [];
+  final rows=await supabase.from('ride_requests').select('id,pickup_address,destination_address,status,estimated_fare,payment_method,payment_status,created_at,distance_km,estimated_duration_minutes').eq('customer_user_id',user.id).order('created_at',ascending:false).limit(50);
+  return List<Map<String,dynamic>>.from(rows);
+ }
+ @override Widget build(BuildContext context)=>Scaffold(
+  appBar:AppBar(title:const Text('Ride History')),
+  body:FutureBuilder<List<Map<String,dynamic>>>(future:load(),builder:(context,snapshot){
+   if(snapshot.connectionState==ConnectionState.waiting)return const Center(child:CircularProgressIndicator());
+   if(snapshot.hasError)return const Center(child:Text('Could not load your ride history.'));
+   final rows=snapshot.data??[];
+   if(rows.isEmpty)return const Center(child:Text('Your Zenzora rides will appear here.'));
+   return RefreshIndicator(onRefresh:()async{(context as Element).markNeedsBuild();await load();},child:ListView.separated(padding:const EdgeInsets.all(14),itemCount:rows.length,separatorBuilder:(_,__)=>const SizedBox(height:8),itemBuilder:(context,index){
+    final ride=rows[index];
+    return Card(child:ListTile(
+     leading:const CircleAvatar(child:Icon(Icons.directions_car_outlined)),
+     title:Text((ride['status']??'Ride').toString(),style:const TextStyle(fontWeight:FontWeight.w900)),
+     subtitle:Text('${ride['pickup_address']??''} → ${ride['destination_address']??''}\n${ride['created_at']??''}'),
+     isThreeLine:true,
+     trailing:Text(ngn(ride['estimated_fare'])),
+    ));
+   }));
+  }),
+ );
+}
+
+class EditProfileScreen extends StatefulWidget{
+ const EditProfileScreen({super.key});
+ @override State<EditProfileScreen> createState()=>_EditProfileScreenState();
+}
+class _EditProfileScreenState extends State<EditProfileScreen>{
+ final n=TextEditingController(),p=TextEditingController();
+ bool loading=true,saving=false;
+ @override void initState(){super.initState();_load();}
+ Future<void> _load()async{
+  try{final profile=await CustomerData.profile();final user=supabase.auth.currentUser;n.text=(profile?['full_name']??user?.userMetadata?['full_name']??'').toString();p.text=(profile?['phone']??user?.userMetadata?['phone']??'').toString();}
+  catch(e){if(mounted)ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('Could not load your profile. You can still enter your details.')));}
+  finally{if(mounted)setState(()=>loading=false);}
+ }
+ @override void dispose(){n.dispose();p.dispose();super.dispose();}
+ Future<void> save()async{
+  if(n.text.trim().length<2||p.text.trim().length<7){ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('Enter your full name and a valid phone number.')));return;}
+  setState(()=>saving=true);
+  try{
+   await supabase.from('customer_profiles').upsert({'id':CustomerData.userId,'full_name':n.text.trim(),'phone':p.text.trim(),'email':supabase.auth.currentUser?.email},onConflict:'id');
+   if(mounted)ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('Profile saved successfully.')));
+  }catch(e){if(mounted)ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text('Could not save profile: $e')));}
+  finally{if(mounted)setState(()=>saving=false);}
+ }
+ @override Widget build(BuildContext context)=>Scaffold(
+  appBar:AppBar(title:const Text('My Profile')),
+  body:loading?const Center(child:CircularProgressIndicator()):ListView(padding:const EdgeInsets.all(20),children:[
+   TextField(controller:n,textCapitalization:TextCapitalization.words,decoration:const InputDecoration(labelText:'Full name')),
+   const SizedBox(height:12),
+   TextField(controller:p,keyboardType:TextInputType.phone,decoration:const InputDecoration(labelText:'Phone number')),
+   const SizedBox(height:18),
+   FilledButton(onPressed:saving?null:save,child:saving?const CircularProgressIndicator(color:Colors.white):const Text('Save profile')),
+  ]),
+ );}
 
 
 class AddressScreen extends StatefulWidget{const AddressScreen({super.key});@override State<AddressScreen> createState()=>_AddressScreenState();}
