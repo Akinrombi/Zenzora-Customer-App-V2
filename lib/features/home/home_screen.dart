@@ -614,7 +614,7 @@ class _AddressScreenState extends State<AddressScreen>{
   if(oldLat!=null&&oldLng!=null)pin=LatLng(oldLat,oldLng);
   final ok=await showDialog<bool>(context:context,builder:(ctx)=>StatefulBuilder(builder:(ctx,setDialogState)=>AlertDialog(
    title:Text(row==null?'Add delivery address':'Edit delivery address'),
-   content:SizedBox(width:460,child:SingleChildScrollView(child:Column(mainAxisSize:MainAxisSize.min,crossAxisAlignment:CrossAxisAlignment.stretch,children:[
+   content:SizedBox(width:double.maxFinite,child:SingleChildScrollView(child:Column(mainAxisSize:MainAxisSize.min,crossAxisAlignment:CrossAxisAlignment.stretch,children:[
     SizedBox(height:245,child:FlutterMap(
      options:MapOptions(initialCenter:pin??const LatLng(6.5244,3.3792),initialZoom:pin==null?11:15,onTap:(tap,point)=>setDialogState(()=>pin=point)),
      children:[
