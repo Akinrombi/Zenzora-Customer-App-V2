@@ -1,6 +1,9 @@
 import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
+import 'package:flutter_map/flutter_map.dart';
+import 'package:latlong2/latlong.dart';
+import 'package:geolocator/geolocator.dart';
 import 'package:url_launcher/url_launcher.dart';
 import '../customer/customer_data.dart';
 import '../../shared/widgets/premium_motion.dart';
@@ -594,45 +597,82 @@ class _AddressScreenState extends State<AddressScreen>{
  late Future<List<Map<String,dynamic>>> future;
  @override void initState(){super.initState();future=CustomerData.addresses();}
  Future<void> reload()async{setState(()=>future=CustomerData.addresses());await future;}
+ Future<Position> _currentPosition()async{
+  if(!await Geolocator.isLocationServiceEnabled())throw Exception('Turn on Location Services and try again.');
+  var permission=await Geolocator.checkPermission();
+  if(permission==LocationPermission.denied)permission=await Geolocator.requestPermission();
+  if(permission==LocationPermission.denied)throw Exception('Location permission was denied.');
+  if(permission==LocationPermission.deniedForever)throw Exception('Allow location access in your phone settings.');
+  return Geolocator.getCurrentPosition(locationSettings:const LocationSettings(accuracy:LocationAccuracy.high,timeLimit:Duration(seconds:20)));
+ }
  Future<void> editor({Map<String,dynamic>? row})async{
   final label=TextEditingController(text:row?['label']?.toString()??'Home');
   final address=TextEditingController(text:row?['address']?.toString()??'');
-  final lat=TextEditingController(text:row?['lat']?.toString()??'');
-  final lng=TextEditingController(text:row?['lng']?.toString()??'');
-  final ok=await showDialog<bool>(context:context,builder:(ctx)=>AlertDialog(title:Text(row==null?'Add address':'Edit address'),content:SingleChildScrollView(child:Column(mainAxisSize:MainAxisSize.min,children:[
-   TextField(controller:label,decoration:const InputDecoration(labelText:'Label (Home, Work...)')),
-   TextField(controller:address,decoration:const InputDecoration(labelText:'Full delivery address')),
-   TextField(controller:lat,keyboardType:TextInputType.number,decoration:const InputDecoration(labelText:'Map latitude')),
-   TextField(controller:lng,keyboardType:TextInputType.number,decoration:const InputDecoration(labelText:'Map longitude')),
-   const SizedBox(height:8),const Text('Add the map coordinates for accurate delivery pricing.',style:TextStyle(color:ZenzoraTheme.muted,fontSize:12)),
-  ])),actions:[TextButton(onPressed:()=>Navigator.pop(ctx,false),child:const Text('Cancel')),FilledButton(onPressed:()=>Navigator.pop(ctx,true),child:const Text('Save'))]));
-  if (!mounted) return;
+  LatLng? pin;
+  final oldLat=double.tryParse(row?['lat']?.toString()??'');
+  final oldLng=double.tryParse(row?['lng']?.toString()??'');
+  if(oldLat!=null&&oldLng!=null)pin=LatLng(oldLat,oldLng);
+  final ok=await showDialog<bool>(context:context,builder:(ctx)=>StatefulBuilder(builder:(ctx,setDialogState)=>AlertDialog(
+   title:Text(row==null?'Add delivery address':'Edit delivery address'),
+   content:SizedBox(width:460,child:SingleChildScrollView(child:Column(mainAxisSize:MainAxisSize.min,crossAxisAlignment:CrossAxisAlignment.stretch,children:[
+    SizedBox(height:245,child:FlutterMap(
+     options:MapOptions(initialCenter:pin??const LatLng(6.5244,3.3792),initialZoom:pin==null?11:15,onTap:(tap,point)=>setDialogState(()=>pin=point)),
+     children:[
+      TileLayer(urlTemplate:'https://tile.openstreetmap.org/{z}/{x}/{y}.png',userAgentPackageName:'com.zenzora.customer'),
+      if(pin!=null)MarkerLayer(markers:[Marker(point:pin!,width:46,height:46,child:const Icon(Icons.location_on,color:Colors.red,size:42))]),
+      RichAttributionWidget(attributions:[TextSourceAttribution('OpenStreetMap contributors',onTap:()=>launchUrl(Uri.parse('https://www.openstreetmap.org/copyright')))]),
+     ],
+    )),
+    const SizedBox(height:6),
+    Text(pin==null?'Tap the map to place your delivery pin.':'Pin: ${pin!.latitude.toStringAsFixed(5)}, ${pin!.longitude.toStringAsFixed(5)}',style:const TextStyle(fontSize:11,color:ZenzoraTheme.muted)),
+    Align(alignment:Alignment.centerLeft,child:TextButton.icon(
+     onPressed:()=>_currentPosition().then((position){setDialogState(()=>pin=LatLng(position.latitude,position.longitude));}).catchError((error){if(ctx.mounted)ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text(error.toString().replaceFirst('Exception: ',''))));}),
+     icon:const Icon(Icons.my_location),label:const Text('Use my current location'),
+    )),
+    TextField(controller:label,decoration:const InputDecoration(labelText:'Label (Home, Work...)')),
+    const SizedBox(height:10),
+    TextField(controller:address,maxLines:2,decoration:const InputDecoration(labelText:'Full delivery address')),
+   ]))),
+   actions:[
+    TextButton(onPressed:()=>Navigator.pop(ctx,false),child:const Text('Cancel')),
+    FilledButton(onPressed:()=>Navigator.pop(ctx,true),child:const Text('Save address')),
+   ],
+  )));
+  if(!mounted)return;
   if(ok==true){
-   final x=double.tryParse(lat.text),y=double.tryParse(lng.text);
-   if(label.text.trim().isEmpty||address.text.trim().isEmpty||x==null||y==null||x.abs()>90||y.abs()>180){
-    if(mounted)ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('Enter a label, address and valid map coordinates.')));
+   if(label.text.trim().isEmpty||address.text.trim().isEmpty||pin==null){
+    ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('Enter an address and tap the map to choose its exact pin.')));
    }else{
-    final values={'label':label.text.trim(),'address':address.text.trim(),'lat':x,'lng':y,'customer_id':CustomerData.userId,'updated_at':DateTime.now().toIso8601String()};
+    final values={'label':label.text.trim(),'address':address.text.trim(),'lat':pin!.latitude,'lng':pin!.longitude,'customer_id':CustomerData.userId,'updated_at':DateTime.now().toIso8601String()};
     if(row==null){final existing=await CustomerData.addresses();values['is_default']=existing.isEmpty;await supabase.from('customer_addresses').insert(values);}
     else{await supabase.from('customer_addresses').update(values).eq('id',row['id']).eq('customer_id',CustomerData.userId);}
     await reload();
    }
   }
-  label.dispose();address.dispose();lat.dispose();lng.dispose();
+  label.dispose();address.dispose();
  }
- @override Widget build(BuildContext context)=>Scaffold(appBar:AppBar(title:const Text('My Addresses')),floatingActionButton:FloatingActionButton.extended(onPressed:()=>editor(),backgroundColor:ZenzoraTheme.green,foregroundColor:Colors.white,icon:const Icon(Icons.add),label:const Text('Add address')),body:FutureBuilder<List<Map<String,dynamic>>>(future:future,builder:(ctx,s){
-  if(s.connectionState==ConnectionState.waiting)return const Center(child:CircularProgressIndicator());
-  if(s.hasError)return const Center(child:Text('Could not load saved addresses.'));
-  final rows=s.data??[];
-  if(rows.isEmpty)return const Center(child:Text('Add your first delivery address and map coordinates.'));
-  return ListView(children:rows.map((a)=>ListTile(leading:const Icon(Icons.location_on,color:ZenzoraTheme.green),title:Text(a['label']??'Address'),subtitle:Text(a['address']),onTap:()=>editor(row:a),trailing:PopupMenuButton<String>(onSelected:(v)async{
-   if(v=='edit'){await editor(row:a);}
-   if(v=='delete'){await supabase.from('customer_addresses').delete().eq('id',a['id']).eq('customer_id',CustomerData.userId);await reload();}
-   if(v=='default'){await supabase.from('customer_addresses').update({'is_default':false}).eq('customer_id',CustomerData.userId);await supabase.from('customer_addresses').update({'is_default':true}).eq('id',a['id']).eq('customer_id',CustomerData.userId);await reload();}
-  },itemBuilder:(_)=>const [PopupMenuItem(value:'edit',child:Text('Edit')),PopupMenuItem(value:'default',child:Text('Make default')),PopupMenuItem(value:'delete',child:Text('Delete'))]))).toList());
- }));
+ @override Widget build(BuildContext context)=>Scaffold(
+  appBar:AppBar(title:const Text('My Addresses')),
+  floatingActionButton:FloatingActionButton.extended(onPressed:()=>editor(),backgroundColor:ZenzoraTheme.green,foregroundColor:Colors.white,icon:const Icon(Icons.add),label:const Text('Add address')),
+  body:FutureBuilder<List<Map<String,dynamic>>>(future:future,builder:(ctx,s){
+   if(s.connectionState==ConnectionState.waiting)return const Center(child:CircularProgressIndicator());
+   if(s.hasError)return Center(child:Column(mainAxisSize:MainAxisSize.min,children:[const Text('Could not load saved addresses.'),TextButton(onPressed:reload,child:const Text('Retry'))]));
+   final rows=s.data??[];
+   if(rows.isEmpty)return const Center(child:Text('Add your first delivery address and choose its pin on the map.'));
+   return ListView(children:rows.map((a)=>ListTile(
+    leading:const Icon(Icons.location_on,color:ZenzoraTheme.green),
+    title:Text(a['label']??'Address'),
+    subtitle:Text(a['address']),
+    onTap:()=>editor(row:a),
+    trailing:PopupMenuButton<String>(onSelected:(v)async{
+     if(v=='edit')await editor(row:a);
+     if(v=='delete'){await supabase.from('customer_addresses').delete().eq('id',a['id']).eq('customer_id',CustomerData.userId);await reload();}
+     if(v=='default'){await supabase.from('customer_addresses').update({'is_default':false}).eq('customer_id',CustomerData.userId);await supabase.from('customer_addresses').update({'is_default':true}).eq('id',a['id']).eq('customer_id',CustomerData.userId);await reload();}
+    },itemBuilder:(_)=>const [PopupMenuItem(value:'edit',child:Text('Edit')),PopupMenuItem(value:'default',child:Text('Make default')),PopupMenuItem(value:'delete',child:Text('Delete'))]),
+   )).toList());
+  }),
+ );
 }
-
 
 class _CartButton extends StatelessWidget {
   const _CartButton({required this.onTap});
