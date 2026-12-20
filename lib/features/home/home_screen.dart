@@ -629,6 +629,7 @@ class SupportConversationScreen extends StatefulWidget{
 }
 class _SupportConversationScreenState extends State<SupportConversationScreen>{
  final message=TextEditingController();late Future<List<Map<String,dynamic>>> future;bool sending=false;
+ bool get closed=>widget.status.toLowerCase()=='closed';
  @override void initState(){super.initState();future=load();}
  @override void dispose(){message.dispose();super.dispose();}
  Future<List<Map<String,dynamic>>> load()async{
@@ -670,10 +671,11 @@ class _SupportConversationScreenState extends State<SupportConversationScreen>{
      ));
     }).toList());
    }))),
+   if(closed)const Padding(padding:EdgeInsets.all(12),child:Text('This conversation is closed. Start a new support message if you need more help.')),
    SafeArea(top:false,child:Padding(padding:const EdgeInsets.all(12),child:Row(children:[
-    Expanded(child:TextField(controller:message,minLines:1,maxLines:4,maxLength:1500,decoration:const InputDecoration(hintText:'Write a message',counterText:''))),
+    Expanded(child:TextField(controller:message,enabled:!closed,minLines:1,maxLines:4,maxLength:1500,decoration:const InputDecoration(hintText:'Write a message',counterText:''))),
     const SizedBox(width:8),
-    IconButton.filled(onPressed:sending?null:send,icon:sending?const SizedBox(width:18,height:18,child:CircularProgressIndicator(strokeWidth:2,color:Colors.white)):const Icon(Icons.send),color:ZenzoraTheme.green),
+    IconButton.filled(onPressed:sending||closed?null:send,icon:sending?const SizedBox(width:18,height:18,child:CircularProgressIndicator(strokeWidth:2,color:Colors.white)):const Icon(Icons.send),color:ZenzoraTheme.green),
    ]))),
   ]),
  );
