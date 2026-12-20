@@ -399,7 +399,7 @@ class _DeleteAccountScreenState extends State<DeleteAccountScreen>{
   final user=supabase.auth.currentUser;
   if(user==null||user.email==null){setState(()=>error='Sign in again before requesting account deletion.');return;}
   if(!confirmed){setState(()=>error='Confirm that you want to request account deletion.');return;}
-  setState(()=>{busy=true,error=null});
+  setState((){busy=true;error=null;});
   try{
    final response=await supabase.functions.invoke('request-privacy-action',body:{
     'email':user.email,
