@@ -344,9 +344,54 @@ class ProfileTab extends StatelessWidget {
  ]);});}
 }
 class _ProfileRow extends StatelessWidget{const _ProfileRow({required this.icon,required this.title,required this.tap,this.danger=false});final IconData icon;final String title;final VoidCallback tap;final bool danger;@override Widget build(BuildContext context)=>ListTile(contentPadding:EdgeInsets.zero,leading:Icon(icon,color:danger?ZenzoraTheme.danger:ZenzoraTheme.green),title:Text(title,style:TextStyle(fontWeight:FontWeight.w700,color:danger?ZenzoraTheme.danger:ZenzoraTheme.ink)),trailing:const Icon(Icons.chevron_right),onTap:tap);}
-class NotificationsScreen extends StatelessWidget{const NotificationsScreen({super.key});@override Widget build(BuildContext context)=>Scaffold(appBar:AppBar(title:const Text('Notifications')),body:const Center(child:Padding(padding:EdgeInsets.all(24),child:Text('You’re all caught up. Push notifications will appear here once push delivery is enabled.',textAlign:TextAlign.center))));}
-class PaymentMethodPreference {
- static String selected='paystack';
+class NotificationsScreen extends StatefulWidget {
+ const NotificationsScreen({super.key});
+ @override State<NotificationsScreen> createState()=>_NotificationsScreenState();
+}
+class _NotificationsScreenState extends State<NotificationsScreen>{
+ late Future<List<Map<String,dynamic>>> future;
+ @override void initState(){super.initState();future=load();}
+ Future<List<Map<String,dynamic>>> load()async{
+  final user=supabase.auth.currentUser;
+  if(user==null)return [];
+  final rows=await supabase.from('customer_notifications').select('id,title,message,notification_type,related_order_id,is_read,created_at').eq('customer_id',user.id).order('created_at',ascending:false).limit(50);
+  return List<Map<String,dynamic>>.from(rows);
+ }
+ Future<void> refresh()async{setState(()=>future=load());await future;}
+ Future<void> open(Map<String,dynamic> row)async{
+  if(row['is_read']!=true){
+   try{await supabase.from('customer_notifications').update({'is_read':true}).eq('id',row['id']).eq('customer_id',supabase.auth.currentUser!.id);}
+   catch(e){if(mounted)ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('Could not mark notification as read.')));}
+   if(mounted)setState(()=>future=load());
+  }
+  if(!mounted)return;
+  final orderId=row['related_order_id'];
+  if(orderId!=null){
+   Navigator.push(context,MaterialPageRoute(builder:(_)=>const ActivityScreen()));
+  }else{
+   showDialog<void>(context:context,builder:(_)=>AlertDialog(title:Text((row['title']??'Zenzora notification').toString()),content:Text((row['message']??'').toString()),actions:[TextButton(onPressed:()=>Navigator.pop(context),child:const Text('Close'))]));
+  }
+ }
+ @override Widget build(BuildContext context)=>Scaffold(
+  appBar:AppBar(title:const Text('Notifications')),
+  body:RefreshIndicator(onRefresh:refresh,child:FutureBuilder<List<Map<String,dynamic>>>(future:future,builder:(context,snapshot){
+   if(snapshot.connectionState==ConnectionState.waiting)return const Center(child:CircularProgressIndicator());
+   if(snapshot.hasError)return Center(child:Column(mainAxisSize:MainAxisSize.min,children:[const Text('Could not load notifications.'),TextButton(onPressed:refresh,child:const Text('Retry'))]));
+   final rows=snapshot.data??[];
+   if(rows.isEmpty)return ListView(children:[const SizedBox(height:100),const Icon(Icons.notifications_none,size:52,color:ZenzoraTheme.muted),const Center(child:Text('You’re all caught up.'))]);
+   return ListView.separated(itemCount:rows.length,separatorBuilder:(_,__)=>const Divider(height:1),itemBuilder:(context,index){
+    final row=rows[index],unread=row['is_read']!=true;
+    return ListTile(
+     leading:CircleAvatar(backgroundColor:unread?const Color(0xFFE8F5EF):const Color(0xFFF4F5F6),child:Icon(Icons.notifications_outlined,color:unread?ZenzoraTheme.green:ZenzoraTheme.muted)),
+     title:Text((row['title']??'Zenzora update').toString(),style:TextStyle(fontWeight:unread?FontWeight.w900:FontWeight.w600)),
+     subtitle:Text('\${row['message']??''}\n\${row['created_at']??''}'),
+     isThreeLine:true,
+     trailing:unread?const Icon(Icons.circle,size:9,color:ZenzoraTheme.green):null,
+     onTap:()=>open(row),
+    );
+   });
+  })),
+ );
 }
 class PaymentMethodsScreen extends StatefulWidget{
  const PaymentMethodsScreen({super.key});
@@ -357,7 +402,7 @@ class _PaymentMethodsScreenState extends State<PaymentMethodsScreen>{
  @override void initState(){super.initState();selected=PaymentMethodPreference.selected;}
  void choose(String value){
   setState(()=>selected=value);
-  PaymentMethodPreference.selected=value;
+  PaymentMethodPreference.save(value);
   ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('Payment preference selected. Confirm it again at checkout.')));
  }
  @override Widget build(BuildContext context)=>Scaffold(
