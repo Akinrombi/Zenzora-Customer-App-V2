@@ -384,7 +384,7 @@ class _NotificationsScreenState extends State<NotificationsScreen>{
     return ListTile(
      leading:CircleAvatar(backgroundColor:unread?const Color(0xFFE8F5EF):const Color(0xFFF4F5F6),child:Icon(Icons.notifications_outlined,color:unread?ZenzoraTheme.green:ZenzoraTheme.muted)),
      title:Text((row['title']??'Zenzora update').toString(),style:TextStyle(fontWeight:unread?FontWeight.w900:FontWeight.w600)),
-     subtitle:Text('\${row['message']??''}\n\${row['created_at']??''}'),
+     subtitle:Text('${row['message']??''}\n${row['created_at']??''}'),
      isThreeLine:true,
      trailing:unread?const Icon(Icons.circle,size:9,color:ZenzoraTheme.green):null,
      onTap:()=>open(row),
