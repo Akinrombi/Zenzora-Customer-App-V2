@@ -215,101 +215,132 @@ class _CartScreenState extends State<CartScreen>{
 
 class CheckoutScreen extends StatefulWidget{const CheckoutScreen({super.key});@override State<CheckoutScreen> createState()=>_CheckoutScreenState();}
 class _CheckoutScreenState extends State<CheckoutScreen>{
- late Future<List<Map<String,dynamic>>> addresses;String? selected;String method=PaymentMethodPreference.selected;bool busy=false;
- @override void initState(){super.initState();addresses=CustomerData.addresses();}
+ late Future<List<Map<String,dynamic>>> addresses;
+ String? selected;String method=PaymentMethodPreference.selected;bool busy=false,quoting=false;
+ Map<String,dynamic>? quote;String? quoteError;
+ @override void initState(){
+  super.initState();
+  addresses=CustomerData.addresses();
+  addresses.then((rows){if(rows.isNotEmpty&&mounted){selected=rows.first['id'].toString();calculateQuote(rows.first);}});
+ }
+ Future<void> refreshAddresses()async{
+  setState(()=>addresses=CustomerData.addresses());
+  final rows=await addresses;
+  if(rows.isNotEmpty&&mounted){setState(()=>selected=rows.first['id'].toString());await calculateQuote(rows.first);}
+ }
+ Future<void> calculateQuote(Map<String,dynamic> address)async{
+  if(address['lat']==null||address['lng']==null){setState(()=>{quote=null;quoteError='This saved address needs a map pin. Edit the address to choose one.';});return;}
+  setState(()=>{quoting=true;quote=null;quoteError=null;});
+  try{
+   final response=await supabase.functions.invoke('create-customer-order',body:{
+    'action':'quote','vendor_id':CustomerCart.instance.vendorId,
+    'delivery_lat':address['lat'],'delivery_lng':address['lng'],
+   });
+   final data=Map<String,dynamic>.from(response.data);
+   if(response.status>=400||data['error']!=null)throw Exception(data['error']??'Could not calculate delivery fee.');
+   if(mounted)setState(()=>quote=data);
+  }catch(e){if(mounted)setState(()=>quoteError=e.toString().replaceFirst('Exception: ',''));}
+  finally{if(mounted)setState(()=>quoting=false);}
+ }
+ Future<void> editAddresses()async{
+  await Navigator.push(context,MaterialPageRoute(builder:(_)=>const AddressScreen()));
+  if(mounted)await refreshAddresses();
+ }
  Future<void> submit() async {
-    if (supabase.auth.currentUser == null) {
-      final signIn = await showDialog<bool>(context: context, builder: (_) => AlertDialog(
-        title: const Text('Sign in to place your order'),
-        content: const Text('You can browse as a guest, but you need an account to save an address and place an order.'),
-        actions: [TextButton(onPressed: () => Navigator.pop(context, false), child: const Text('Not now')), FilledButton(onPressed: () => Navigator.pop(context, true), child: const Text('Sign in'))],
-      ));
-      if (signIn == true && mounted) Navigator.of(context).popUntil((route) => route.isFirst);
-      return;
-    }
-    final rows = await addresses;
-    if (!mounted) return;
-    final a = rows.firstWhere((x) => x['id'].toString() == selected, orElse: () => {});
-    if (a.isEmpty) {
-      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Add and select a saved delivery address first.')));
-      return;
-    }
-    if (a['lat'] == null || a['lng'] == null) {
-      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('This saved address needs a map pin.')));
-      return;
-    }
-    setState(() => busy = true);
-    try {
-      final user = supabase.auth.currentUser;
-      if (user == null) throw Exception('Sign in before placing an order.');
-      final profile = await CustomerData.profile();
-      final customerName = (profile?['full_name'] ?? user.userMetadata?['full_name'] ?? '').toString();
-      final customerPhone = (profile?['phone'] ?? '').toString();
-      if (customerName.isEmpty || customerPhone.isEmpty) throw Exception('Complete your name and phone in Profile first.');
-      final cart = CustomerCart.instance;
-      final response = await supabase.functions.invoke('create-customer-order', body: {
-        'vendor_id': cart.vendorId,
-        'items': cart.lines.map((line) => {'menu_item_id': line.item['id'], 'quantity': line.quantity}).toList(),
-        'delivery_address': a['address'],
-        'customer_name': customerName,
-        'customer_phone': customerPhone,
-        'payment_method': method,
-        'delivery_lat': a['lat'],
-        'delivery_lng': a['lng'],
-      });
-      final data = Map<String, dynamic>.from(response.data);
-      if (response.status >= 400 || data['error'] != null) throw Exception(data['error'] ?? 'Order could not be created.');
-      final orderId = data['order_id'].toString();
-      if (method == 'paystack') {
-        final init = await supabase.functions.invoke('paystack-initialize', body: {'order_id': orderId, 'platform': 'native'});
-        final payment = Map<String, dynamic>.from(init.data);
-        if (init.status >= 400) throw Exception(payment['error'] ?? 'Paystack could not start.');
-        await launchUrl(Uri.parse(payment['authorization_url']), mode: LaunchMode.externalApplication);
-        if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Complete payment in your browser. Zenzora will verify it when you return.')));
-        return;
-      }
-      cart.clear();
-      if (mounted) {
-        await showDialog(context: context, builder: (_) => AlertDialog(
-          content: Column(mainAxisSize: MainAxisSize.min, children: [
-            const AnimatedSuccessCheck(size: 86),
-            const SizedBox(height: 12),
-            const Text('Your food don land soon!', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w900)),
-            Text('Order: $orderId'),
-          ]),
-          actions: [TextButton(onPressed: () => Navigator.pop(context), child: const Text('Done'))],
-        ));
-      }
-    } catch (error) {
-      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(backgroundColor: ZenzoraTheme.danger, content: Text(error.toString())));
-    } finally {
-      if (mounted) setState(() => busy = false);
-    }
+  if(supabase.auth.currentUser==null){
+   final signIn=await showDialog<bool>(context:context,builder:(_)=>AlertDialog(
+    title:const Text('Sign in to place your order'),
+    content:const Text('You can browse as a guest, but you need an account to save an address and place an order.'),
+    actions:[TextButton(onPressed:()=>Navigator.pop(context,false),child:const Text('Not now')),FilledButton(onPressed:()=>Navigator.pop(context,true),child:const Text('Sign in'))],
+   ));
+   if(signIn==true&&mounted)Navigator.of(context).popUntil((route)=>route.isFirst);
+   return;
   }
-  @override Widget build(BuildContext context)=>Scaffold(appBar:AppBar(title:const Text('Checkout')),body:ListView(padding:const EdgeInsets.all(18),children:[
-  const Text('Delivery address',style:TextStyle(fontSize:18,fontWeight:FontWeight.w900)),
-  FutureBuilder<List<Map<String,dynamic>>>(
-    future: addresses,
-    builder: (c, s) {
-      final rows = s.data ?? [];
-      if (s.connectionState == ConnectionState.waiting) return const LinearProgressIndicator();
-      if (rows.isEmpty) return const Text('No saved address. Add one with a map pin in your customer account first.');
-      selected ??= rows.first['id'].toString();
-      return Column(children: rows.map((a) => RadioListTile<String>(
-        value: a['id'].toString(),
-        groupValue: selected,
-        title: Text(a['label'] ?? 'Address'),
-        subtitle: Text(a['address']),
-        onChanged: (v) => setState(() => selected = v),
-      )).toList());
-    },
-  ),
-  const SizedBox(height:16),const Text('Payment method',style:TextStyle(fontSize:18,fontWeight:FontWeight.w900)),
-  for(final x in {'paystack':'Paystack','wallet':'Zenzora Wallet','pay_on_delivery':'Cash on delivery'}.entries)RadioListTile<String>(value:x.key,groupValue:method,title:Text(x.value),onChanged:(v)=>setState(()=>method=PaymentMethodPreference.selected=v!)),
-  FilledButton(onPressed:busy?null:submit,child:busy?const CircularProgressIndicator(color:Colors.white):const Text('Place Order')),
- ]));
+  final rows=await addresses;
+  if(!mounted)return;
+  final a=rows.firstWhere((x)=>x['id'].toString()==selected,orElse:()=>{});
+  if(a.isEmpty){ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('Add and select a saved delivery address first.')));return;}
+  if(quote==null){await calculateQuote(a);if(!mounted||quote==null)return;}
+  setState(()=>busy=true);
+  try{
+   final user=supabase.auth.currentUser;
+   if(user==null)throw Exception('Sign in before placing an order.');
+   final profile=await CustomerData.profile();
+   final customerName=(profile?['full_name']??user.userMetadata?['full_name']??'').toString();
+   final customerPhone=(profile?['phone']??'').toString();
+   if(customerName.isEmpty||customerPhone.isEmpty)throw Exception('Complete your name and phone in Profile first.');
+   final cart=CustomerCart.instance;
+   final response=await supabase.functions.invoke('create-customer-order',body:{
+    'vendor_id':cart.vendorId,
+    'items':cart.lines.map((line)=>{'menu_item_id':line.item['id'],'quantity':line.quantity}).toList(),
+    'delivery_address':a['address'],'customer_name':customerName,'customer_phone':customerPhone,
+    'payment_method':method,'delivery_lat':a['lat'],'delivery_lng':a['lng'],
+   });
+   final data=Map<String,dynamic>.from(response.data);
+   if(response.status>=400||data['error']!=null)throw Exception(data['error']??'Order could not be created.');
+   final orderId=data['order_id'].toString();
+   if(method=='paystack'){
+    final init=await supabase.functions.invoke('paystack-initialize',body:{'order_id':orderId,'platform':'native'});
+    final payment=Map<String,dynamic>.from(init.data);
+    if(init.status>=400||payment['authorization_url']==null)throw Exception(payment['error']??'Paystack could not start.');
+    final opened=await launchUrl(Uri.parse(payment['authorization_url'].toString()),mode:LaunchMode.externalApplication);
+    if(!opened)throw Exception('Could not open Paystack checkout. You can retry payment from Activity.');
+    if(mounted)ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('Complete payment in Paystack. Zenzora will verify it when you return.')));
+    return;
+   }
+   cart.clear();
+   if(mounted)await showDialog(context:context,builder:(_)=>AlertDialog(
+    content:Column(mainAxisSize:MainAxisSize.min,children:[
+     const AnimatedSuccessCheck(size:86),const SizedBox(height:12),
+     const Text('Your food don land soon!',style:TextStyle(fontSize:18,fontWeight:FontWeight.w900)),
+     Text('Order: $orderId'),
+    ]),
+    actions:[TextButton(onPressed:()=>Navigator.pop(context),child:const Text('Done'))],
+   ));
+  }catch(error){if(mounted)ScaffoldMessenger.of(context).showSnackBar(SnackBar(backgroundColor:ZenzoraTheme.danger,content:Text(error.toString().replaceFirst('Exception: ',''))));}
+  finally{if(mounted)setState(()=>busy=false);}
+ }
+ @override Widget build(BuildContext context)=>Scaffold(
+  appBar:AppBar(title:const Text('Checkout')),
+  body:ListView(padding:const EdgeInsets.all(18),children:[
+   const Text('Delivery address',style:TextStyle(fontSize:18,fontWeight:FontWeight.w900)),
+   FutureBuilder<List<Map<String,dynamic>>>(future:addresses,builder:(context,snapshot){
+    if(snapshot.connectionState==ConnectionState.waiting)return const LinearProgressIndicator();
+    if(snapshot.hasError)return Column(children:[const Text('Could not load your addresses.'),TextButton(onPressed:refreshAddresses,child:const Text('Retry'))]);
+    final rows=snapshot.data??[];
+    if(rows.isEmpty)return Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
+     const Text('No saved address yet. Add one and place its map pin.'),
+     OutlinedButton.icon(onPressed:editAddresses,icon:const Icon(Icons.add_location_alt_outlined),label:const Text('Add delivery address')),
+    ]);
+    return Column(children:[
+     ...rows.map((a)=>RadioListTile<String>(
+      value:a['id'].toString(),groupValue:selected,title:Text(a['label']??'Address'),
+      subtitle:Text(a['address']),onChanged:(v){setState(()=>selected=v);calculateQuote(a);},
+     )),
+     Align(alignment:Alignment.centerRight,child:TextButton.icon(onPressed:editAddresses,icon:const Icon(Icons.edit_location_alt_outlined),label:const Text('Manage addresses'))),
+    ]);
+   }),
+   const SizedBox(height:10),
+   Card(child:Padding(padding:const EdgeInsets.all(14),child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
+    const Text('Delivery estimate',style:TextStyle(fontWeight:FontWeight.w900)),
+    if(quoting)const Padding(padding:EdgeInsets.symmetric(vertical:12),child:LinearProgressIndicator()),
+    if(quoteError!=null)Text(quoteError!,style:const TextStyle(color:ZenzoraTheme.danger)),
+    if(quote!=null)...[
+     ListTile(contentPadding:EdgeInsets.zero,title:const Text('Route distance'),trailing:Text('${quote!['distance_km']} km')),
+     ListTile(contentPadding:EdgeInsets.zero,title:const Text('Delivery fee'),trailing:Text(ngn(quote!['delivery_fee']))),
+     ListTile(contentPadding:EdgeInsets.zero,title:const Text('Items subtotal'),trailing:Text(ngn(CustomerCart.instance.subtotal))),
+     const Divider(),
+     ListTile(contentPadding:EdgeInsets.zero,title:const Text('Estimated total before eligible member discounts',style:TextStyle(fontWeight:FontWeight.w900)),trailing:Text(ngn(CustomerCart.instance.subtotal+num.tryParse(quote!['delivery_fee'].toString())!.toDouble()),style:const TextStyle(fontWeight:FontWeight.w900))),
+    ]else if(!quoting&&quoteError==null)const Text('Choose an address to calculate the delivery fee.'),
+   ]))),
+   const SizedBox(height:16),
+   const Text('Payment method',style:TextStyle(fontSize:18,fontWeight:FontWeight.w900)),
+   for(final x in {'paystack':'Paystack','wallet':'Zenzora Wallet','pay_on_delivery':'Cash on delivery'}.entries)
+    RadioListTile<String>(value:x.key,groupValue:method,title:Text(x.value),onChanged:(v)=>setState(()=>method=PaymentMethodPreference.selected=v!)),
+   FilledButton(onPressed:busy||quoting||quote==null?null:submit,child:busy?const CircularProgressIndicator(color:Colors.white):const Text('Place Order')),
+  ]),
+ );
 }
-
 class MapLocationSelection {
  const MapLocationSelection({required this.address,required this.point});
  final String address;
