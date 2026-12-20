@@ -180,3 +180,17 @@ class PaymentMethodPreference {
   await prefs.setString(_key,value);
  }
 }
+
+class AppThemePreference {
+ static const _key='zenzora_customer_theme_mode';
+ static final ValueNotifier<ThemeMode> notifier=ValueNotifier<ThemeMode>(ThemeMode.light);
+ static Future<void> load() async {
+  final prefs=await SharedPreferences.getInstance();
+  notifier.value=prefs.getString(_key)=='dark'?ThemeMode.dark:ThemeMode.light;
+ }
+ static Future<void> setMode(ThemeMode mode) async {
+  notifier.value=mode;
+  final prefs=await SharedPreferences.getInstance();
+  await prefs.setString(_key,mode==ThemeMode.dark?'dark':'light');
+ }
+}
