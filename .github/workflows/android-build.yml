@@ -18,6 +18,17 @@ jobs:
         run: flutter create --platforms=android --org com.zenzora --project-name customer .
       - name: Set Android app label
         run: sed -i 's/android:label="customer"/android:label="Zenzora"/' android/app/src/main/AndroidManifest.xml
+      - name: Configure Android location permissions
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          p = Path('android/app/src/main/AndroidManifest.xml')
+          s = p.read_text()
+          permissions = '  <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />\\n  <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />\\n'
+          if 'android.permission.ACCESS_FINE_LOCATION' not in s:
+              s = s.replace('<application', permissions + '<application', 1)
+          p.write_text(s)
+          PY
       - name: Configure native OAuth callback
         run: |
           python3 - <<'PY'
@@ -53,3 +64,36 @@ jobs:
           name: zenzora-customer-v2-debug-apk
           path: build/app/outputs/flutter-apk/app-debug.apk
           if-no-files-found: error
+
+  ios-build:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+      - name: Generate iOS platform project
+        run: flutter create --platforms=ios --org com.zenzora --project-name customer .
+      - name: Configure iOS location and deep-link permissions
+        run: |
+          python3 - <<'PY'
+          import plistlib
+          from pathlib import Path
+          p = Path('ios/Runner/Info.plist')
+          data = plistlib.loads(p.read_bytes())
+          data['NSLocationWhenInUseUsageDescription'] = 'Zenzora uses your location to set accurate pickup and delivery points when you choose to share it.'
+          data['CFBundleURLTypes'] = [
+              {'CFBundleURLSchemes': ['zenzora']},
+              {'CFBundleURLSchemes': ['com.zenzora.customer']},
+          ]
+          p.write_bytes(plistlib.dumps(data))
+          PY
+      - name: Install packages
+        run: flutter pub get
+      - name: Analyze
+        run: flutter analyze
+      - name: Test
+        run: flutter test
+      - name: Build iOS without signing
+        run: flutter build ios --release --no-codesign
