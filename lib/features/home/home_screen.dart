@@ -605,7 +605,7 @@ class _SupportScreenState extends State<SupportScreen>{
    final user=supabase.auth.currentUser;if(user==null)throw Exception('Sign in to contact support.');
    final conversation=await supabase.from('customer_support_conversations').insert({'customer_id':user.id,'subject':subject}).select('id').single();
    await supabase.from('customer_support_messages').insert({'conversation_id':conversation['id'],'sender_id':user.id,'message':message.text.trim()});
-   if(mounted){await refresh();await Navigator.push(context,MaterialPageRoute(builder:(_)=>SupportConversationScreen(conversationId:conversation['id'].toString(),subject:subject,status:'open')));if(mounted)await refresh();}
+   if(mounted){await refresh();if(!mounted)return;await Navigator.push(context,MaterialPageRoute(builder:(_)=>SupportConversationScreen(conversationId:conversation['id'].toString(),subject:subject,status:'open')));if(mounted)await refresh();}
   }catch(e){if(mounted)ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text('Could not send your support message: ${e.toString().replaceFirst('Exception: ','')}')));}
   finally{message.dispose();}
  }
