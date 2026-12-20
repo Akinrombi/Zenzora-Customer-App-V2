@@ -93,19 +93,6 @@ class _SignInScreenState extends State<SignInScreen> {
     }
   }
 
-  Future<void> google() async {
-    try {
-      await Supabase.instance.client.auth.signInWithOAuth(
-        OAuthProvider.google,
-        redirectTo: 'com.zenzora.customer://login-callback',
-      );
-    } catch (_) {
-      if (mounted) {
-        showError('Google sign-in is not enabled in Supabase yet. Use email and password for now.');
-      }
-    }
-  }
-
   Future<void> forgot() async {
     if (email.text.trim().isEmpty || !email.text.contains('@')) {
       showError('Enter your email address first.');
@@ -269,11 +256,6 @@ class _SignInScreenState extends State<SignInScreen> {
                         fontWeight: FontWeight.w700,
                       ),
                     ),
-                  ),
-                  OutlinedButton.icon(
-                    onPressed: busy || !widget.backendReady ? null : google,
-                    icon: const Icon(Icons.g_mobiledata, size: 28),
-                    label: const Text('Continue with Google'),
                   ),
                   if (widget.backendReady)
                     TextButton(
