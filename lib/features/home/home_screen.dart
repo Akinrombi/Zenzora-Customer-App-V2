@@ -699,21 +699,27 @@ class ActivityScreen extends StatelessWidget{
  }
 }
 
-class RideHistoryScreen extends StatelessWidget{
+class RideHistoryScreen extends StatefulWidget{
  const RideHistoryScreen({super.key});
+ @override State<RideHistoryScreen> createState()=>_RideHistoryScreenState();
+}
+class _RideHistoryScreenState extends State<RideHistoryScreen>{
+ late Future<List<Map<String,dynamic>>> future;
+ @override void initState(){super.initState();future=load();}
  Future<List<Map<String,dynamic>>> load()async{
   final user=supabase.auth.currentUser;if(user==null)return [];
   final rows=await supabase.from('ride_requests').select('id,pickup_address,destination_address,status,estimated_fare,payment_method,payment_status,created_at,distance_km,estimated_duration_minutes').eq('customer_user_id',user.id).order('created_at',ascending:false).limit(50);
   return List<Map<String,dynamic>>.from(rows);
  }
+ Future<void> refresh()async{setState(()=>future=load());await future;}
  @override Widget build(BuildContext context)=>Scaffold(
   appBar:AppBar(title:const Text('Ride History')),
-  body:FutureBuilder<List<Map<String,dynamic>>>(future:load(),builder:(context,snapshot){
+  body:RefreshIndicator(onRefresh:refresh,child:FutureBuilder<List<Map<String,dynamic>>>(future:future,builder:(context,snapshot){
    if(snapshot.connectionState==ConnectionState.waiting)return const Center(child:CircularProgressIndicator());
-   if(snapshot.hasError)return const Center(child:Text('Could not load your ride history.'));
+   if(snapshot.hasError)return Center(child:Column(mainAxisSize:MainAxisSize.min,children:[const Text('Could not load your ride history.'),TextButton(onPressed:refresh,child:const Text('Retry'))]));
    final rows=snapshot.data??[];
-   if(rows.isEmpty)return const Center(child:Text('Your Zenzora rides will appear here.'));
-   return RefreshIndicator(onRefresh:()async{(context as Element).markNeedsBuild();await load();},child:ListView.separated(padding:const EdgeInsets.all(14),itemCount:rows.length,separatorBuilder:(_,__)=>const SizedBox(height:8),itemBuilder:(context,index){
+   if(rows.isEmpty)return ListView(children:[const SizedBox(height:100),const Center(child:Text('Your Zenzora rides will appear here.'))]);
+   return ListView.separated(padding:const EdgeInsets.all(14),itemCount:rows.length,separatorBuilder:(_,__)=>const SizedBox(height:8),itemBuilder:(context,index){
     final ride=rows[index];
     return Card(child:ListTile(
      leading:const CircleAvatar(child:Icon(Icons.directions_car_outlined)),
@@ -722,11 +728,10 @@ class RideHistoryScreen extends StatelessWidget{
      isThreeLine:true,
      trailing:Text(ngn(ride['estimated_fare'])),
     ));
-   }));
-  }),
+   });
+  })),
  );
 }
-
 class EditProfileScreen extends StatefulWidget{
  const EditProfileScreen({super.key});
  @override State<EditProfileScreen> createState()=>_EditProfileScreenState();
