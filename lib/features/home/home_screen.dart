@@ -304,7 +304,7 @@ class _RideTabState extends State<RideTab>{
  @override void dispose(){from.dispose();to.dispose();super.dispose();}
  Future<void> request(String action)async{
   if(from.text.trim().isEmpty||to.text.trim().isEmpty){ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('Enter pickup and destination.')));return;}
-  setState(()=>busy=true);try{final p=await CustomerData.profile();final r=await supabase.functions.invoke('ride-booking',body:{'action':action,'pickup_address':from.text.trim(),'destination_address':to.text.trim(),'customer_phone':p?['phone']??'','payment_method':method});final d=Map<String,dynamic>.from(r.data);if(r.status>=400||d['error']!=null)throw Exception(d['error']??'Ride request failed');if(action=='quote'){setState(()=>quote=d);}else{final id=d['ride_request_id']?.toString()??'';if(id.isEmpty)throw Exception('Ride booking reference missing.');if(method=='paystack'){final init=await supabase.functions.invoke('ride-payment',body:{'action':'initialize','ride_request_id':id,'platform':'native'});final pay=Map<String,dynamic>.from(init.data);if(init.status>=400)throw Exception(pay['error']??'Paystack could not start');await launchUrl(Uri.parse(pay['authorization_url'].toString()),mode:LaunchMode.externalApplication);}setState(()=>booking=d);}}
+  setState(()=>busy=true);try{final p=await CustomerData.profile();final r=await supabase.functions.invoke('ride-booking',body:{'action':action,'pickup_address':from.text.trim(),'destination_address':to.text.trim(),'customer_phone':p?['phone']??'','payment_method':method,'passengers':passengers});final d=Map<String,dynamic>.from(r.data);if(r.status>=400||d['error']!=null)throw Exception(d['error']??'Ride request failed');if(action=='quote'){setState(()=>quote=d);}else{final id=d['ride_request_id']?.toString()??'';if(id.isEmpty)throw Exception('Ride booking reference missing.');if(method=='paystack'){final init=await supabase.functions.invoke('ride-payment',body:{'action':'initialize','ride_request_id':id,'platform':'native'});final pay=Map<String,dynamic>.from(init.data);if(init.status>=400)throw Exception(pay['error']??'Paystack could not start');await launchUrl(Uri.parse(pay['authorization_url'].toString()),mode:LaunchMode.externalApplication);}setState(()=>booking=d);}}
   catch(e){if(mounted)ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text(e.toString())));}finally{if(mounted)setState(()=>busy=false);}
  }
  @override Widget build(BuildContext context)=>ListView(padding:const EdgeInsets.fromLTRB(18,18,18,140),children:[
@@ -378,7 +378,17 @@ class SupportScreen extends StatelessWidget{
    ListTile(leading:const Icon(Icons.payment_outlined),title:const Text('Payment support'),subtitle:const Text('Open your wallet and check payment activity.'),trailing:const Icon(Icons.chevron_right),onTap:()=>Navigator.push(context,MaterialPageRoute(builder:(_)=>const WalletScreen()))),
   ]));
 }
-class SettingsScreen extends StatelessWidget{const SettingsScreen({super.key});@override Widget build(BuildContext context)=>Scaffold(appBar:AppBar(title:const Text('Settings')),body:ListView(children:[ListTile(leading:Icon(Icons.palette_outlined),title:Text('Appearance'),subtitle:Text('Clean Apple White theme')),ListTile(leading:Icon(Icons.language_outlined),title:Text('Language'),subtitle:Text('English')),ListTile(leading:Icon(Icons.info_outline),title:Text('App version'),subtitle:Text('2.0.0'))]));}
+class SettingsScreen extends StatelessWidget{
+ const SettingsScreen({super.key});
+ Future<void> _showInfo(BuildContext context,String title,String message)=>showDialog<void>(context:context,builder:(_)=>AlertDialog(title:Text(title),content:Text(message),actions:[TextButton(onPressed:()=>Navigator.pop(context),child:const Text('Close'))]));
+ @override Widget build(BuildContext context)=>Scaffold(
+  appBar:AppBar(title:const Text('Settings')),
+  body:ListView(children:[
+   ListTile(leading:const Icon(Icons.palette_outlined),title:const Text('Appearance'),subtitle:const Text('Clean Apple White theme'),trailing:const Icon(Icons.chevron_right),onTap:()=>_showInfo(context,'Appearance','Clean Apple White is the only theme currently available. Theme switching is not enabled yet.')),
+   ListTile(leading:const Icon(Icons.language_outlined),title:const Text('Language'),subtitle:const Text('English'),trailing:const Icon(Icons.chevron_right),onTap:()=>_showInfo(context,'Language','English is currently the only supported app language. More languages are not enabled yet.')),
+   const ListTile(leading:Icon(Icons.info_outline),title:Text('App version'),subtitle:Text('2.0.0')),
+  ]));
+}
 class DeleteAccountScreen extends StatelessWidget{const DeleteAccountScreen({super.key});@override Widget build(BuildContext context)=>Scaffold(appBar:AppBar(title:const Text('Delete Account')),body:const Padding(padding:EdgeInsets.all(20),child:Text('Account deletion requires a verified server-side endpoint so orders and financial records are handled safely. This feature is not enabled yet. Please contact Zenzora support for account deletion.')));}
 
 
