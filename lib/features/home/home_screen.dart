@@ -815,12 +815,18 @@ class _WalletScreenState extends State<WalletScreen> with WidgetsBindingObserver
  );
 }
 
-class ActivityScreen extends StatelessWidget{
+class ActivityScreen extends StatefulWidget{
  const ActivityScreen({super.key});
+ @override State<ActivityScreen> createState()=>_ActivityScreenState();
+}
+class _ActivityScreenState extends State<ActivityScreen>{
+ late Future<List<Map<String,dynamic>>> future;
+ @override void initState(){super.initState();future=CustomerData.activity();}
+ Future<void> refresh()async{setState(()=>future=CustomerData.activity());await future;}
  @override Widget build(BuildContext context)=>Scaffold(
-  appBar:AppBar(title:const Text('Activity')),
-  body:FutureBuilder<List<Map<String,dynamic>>>(
-   future:CustomerData.activity(),
+  appBar:AppBar(title:const Text('Activity'),actions:[IconButton(onPressed:refresh,icon:const Icon(Icons.refresh))]),
+  body:RefreshIndicator(onRefresh:refresh,child:FutureBuilder<List<Map<String,dynamic>>>(
+   future:future,
    builder:(context,s){
     if(s.connectionState==ConnectionState.waiting)return const Center(child:CircularProgressIndicator());
     if(s.hasError)return const Center(child:Text('Could not load your orders.'));
@@ -847,7 +853,7 @@ class ActivityScreen extends StatelessWidget{
      ])));
     }).toList());
    },
-  ),
+  )),
  );
   Future<void> _payOrder(BuildContext context,Map<String,dynamic> order)async{
   try{
