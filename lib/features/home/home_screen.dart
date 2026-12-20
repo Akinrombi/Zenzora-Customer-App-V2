@@ -380,10 +380,12 @@ class _RideTabState extends State<RideTab>{
  Future<void> selectLocation(bool pickup)async{
   final current=pickup?(pickupPoint==null?null:MapLocationSelection(address:from.text,point:pickupPoint!)):(destinationPoint==null?null:MapLocationSelection(address:to.text,point:destinationPoint!));
   final result=await Navigator.push<MapLocationSelection>(context,MaterialPageRoute(builder:(_)=>MapLocationPickerScreen(title:pickup?'Choose pickup location':'Choose destination',initial:current)));
-  if(result!=null&&mounted)setState((){
-   if(pickup){pickupPoint=result.point;from.text=result.address;}else{destinationPoint=result.point;to.text=result.address;}
-   quote=null;booking=null;
-  });
+  if(result!=null&&mounted){
+   setState((){
+    if(pickup){pickupPoint=result.point;from.text=result.address;}else{destinationPoint=result.point;to.text=result.address;}
+    quote=null;booking=null;
+   });
+  }
  }
  Future<void> request(String action)async{
   if(pickupPoint==null||destinationPoint==null||from.text.trim().isEmpty||to.text.trim().isEmpty){ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('Choose both pickup and destination pins on the map.')));return;}
