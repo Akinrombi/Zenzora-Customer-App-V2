@@ -217,7 +217,7 @@ class CheckoutScreen extends StatefulWidget{const CheckoutScreen({super.key});@o
 class _CheckoutScreenState extends State<CheckoutScreen>{
  late Future<List<Map<String,dynamic>>> addresses;
  String? selected;String method=PaymentMethodPreference.selected;bool busy=false,quoting=false;
- Map<String,dynamic>? quote;String? quoteError;
+ Map<String,dynamic>? quote;String? quoteError;int quoteRequestId=0;
  @override void initState(){
   super.initState();
   addresses=CustomerData.addresses();
@@ -229,7 +229,9 @@ class _CheckoutScreenState extends State<CheckoutScreen>{
   if(rows.isNotEmpty&&mounted){setState(()=>selected=rows.first['id'].toString());await calculateQuote(rows.first);}
  }
  Future<void> calculateQuote(Map<String,dynamic> address)async{
-  if(address['lat']==null||address['lng']==null){setState((){quote=null;quoteError='This saved address needs a map pin. Edit the address to choose one.';});return;}
+  final requestId=++quoteRequestId;
+  if(!mounted)return;
+  if(address['lat']==null||address['lng']==null){setState((){quote=null;quoting=false;quoteError='This saved address needs a map pin. Edit the address to choose one.';});return;}
   setState((){quoting=true;quote=null;quoteError=null;});
   try{
    final response=await supabase.functions.invoke('create-customer-order',body:{
@@ -238,9 +240,15 @@ class _CheckoutScreenState extends State<CheckoutScreen>{
    });
    final data=Map<String,dynamic>.from(response.data);
    if(response.status>=400||data['error']!=null)throw Exception(data['error']??'Could not calculate delivery fee.');
-   if(mounted)setState(()=>quote=data);
-  }catch(e){if(mounted)setState(()=>quoteError=e.toString().replaceFirst('Exception: ',''));}
-  finally{if(mounted)setState(()=>quoting=false);}
+   if(mounted&&requestId==quoteRequestId)setState(()=>quote=data);
+  }catch(e){if(mounted&&requestId==quoteRequestId)setState(()=>quoteError=e.toString().replaceFirst('Exception: ',''));}
+  finally{if(mounted&&requestId==quoteRequestId)setState(()=>quoting=false);}
+ }
+ Future<void> retryQuote()async{
+  final rows=await addresses;
+  if(!mounted)return;
+  final a=rows.firstWhere((x)=>x['id'].toString()==selected,orElse:()=>{});
+  if(a.isNotEmpty)await calculateQuote(a);
  }
  Future<void> editAddresses()async{
   await Navigator.push(context,MaterialPageRoute(builder:(_)=>const AddressScreen()));
@@ -324,7 +332,7 @@ class _CheckoutScreenState extends State<CheckoutScreen>{
    Card(child:Padding(padding:const EdgeInsets.all(14),child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
     const Text('Delivery estimate',style:TextStyle(fontWeight:FontWeight.w900)),
     if(quoting)const Padding(padding:EdgeInsets.symmetric(vertical:12),child:LinearProgressIndicator()),
-    if(quoteError!=null)Text(quoteError!,style:const TextStyle(color:ZenzoraTheme.danger)),
+    if(quoteError!=null)Column(crossAxisAlignment:CrossAxisAlignment.start,children:[Text(quoteError!,style:const TextStyle(color:ZenzoraTheme.danger)),TextButton(onPressed:retryQuote,child:const Text('Retry delivery estimate'))]),
     if(quote!=null)...[
      ListTile(contentPadding:EdgeInsets.zero,title:const Text('Route distance'),trailing:Text('${quote!['distance_km']} km')),
      ListTile(contentPadding:EdgeInsets.zero,title:const Text('Delivery fee'),trailing:Text(ngn(quote!['delivery_fee']))),
