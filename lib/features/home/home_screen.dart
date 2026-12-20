@@ -697,6 +697,10 @@ class ActivityScreen extends StatelessWidget{
        onPressed:()=>_reportMissing(context,r),icon:const Icon(Icons.report_gmailerrorred_outlined,color:Colors.red),
        label:const Text('Report Missing Item',style:TextStyle(color:Colors.red,fontWeight:FontWeight.w800)),
       )),
+      if(r['status']=='awaiting_payment'&&r['payment_status']=='pending')Align(alignment:Alignment.centerRight,child:TextButton.icon(
+       onPressed:()=>_payOrder(context,r),icon:const Icon(Icons.payment,color:ZenzoraTheme.green),
+       label:const Text('Pay now',style:TextStyle(color:ZenzoraTheme.green,fontWeight:FontWeight.w800)),
+      )),
       if(r['status']=='delivered')Align(alignment:Alignment.centerRight,child:TextButton.icon(
        onPressed:()=>_rateOrder(context,r),icon:const Icon(Icons.star_outline,color:ZenzoraTheme.green),
        label:const Text('Rate this order',style:TextStyle(color:ZenzoraTheme.green,fontWeight:FontWeight.w800)),
@@ -706,7 +710,17 @@ class ActivityScreen extends StatelessWidget{
    },
   ),
  );
-  Future<void> _rateOrder(BuildContext context,Map<String,dynamic> order)async{
+  Future<void> _payOrder(BuildContext context,Map<String,dynamic> order)async{
+  try{
+   final response=await supabase.functions.invoke('paystack-initialize',body:{'order_id':order['id'],'platform':'native'});
+   final data=Map<String,dynamic>.from(response.data);
+   if(response.status>=400||data['authorization_url']==null)throw Exception(data['error']??'Could not restart Paystack payment.');
+   final opened=await launchUrl(Uri.parse(data['authorization_url'].toString()),mode:LaunchMode.externalApplication);
+   if(!opened)throw Exception('Could not open Paystack checkout.');
+   if(context.mounted)ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('Complete payment in Paystack. Pull down to refresh your orders when you return.')));
+  }catch(e){if(context.mounted)ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text(e.toString().replaceFirst('Exception: ',''))));}
+ }
+ Future<void> _rateOrder(BuildContext context,Map<String,dynamic> order)async{
   try{
    final existing=await supabase.from('customer_reviews').select('id').eq('order_id',order['id']).eq('customer_id',CustomerData.userId).maybeSingle();
    if(existing!=null){if(context.mounted)ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('You have already rated this order.')));return;}
@@ -760,6 +774,16 @@ class _RideHistoryScreenState extends State<RideHistoryScreen>{
   return List<Map<String,dynamic>>.from(rows);
  }
  Future<void> refresh()async{setState(()=>future=load());await future;}
+ Future<void> _payRide(Map<String,dynamic> ride)async{
+  try{
+   final response=await supabase.functions.invoke('ride-payment',body:{'action':'initialize','ride_request_id':ride['id'],'platform':'native'});
+   final data=Map<String,dynamic>.from(response.data);
+   if(response.status>=400||data['authorization_url']==null)throw Exception(data['error']??'Could not restart ride payment.');
+   final opened=await launchUrl(Uri.parse(data['authorization_url'].toString()),mode:LaunchMode.externalApplication);
+   if(!opened)throw Exception('Could not open Paystack checkout.');
+   if(mounted)ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('Complete payment in Paystack, then refresh ride history.')));
+  }catch(e){if(mounted)ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text(e.toString().replaceFirst('Exception: ',''))));}
+ }
  @override Widget build(BuildContext context)=>Scaffold(
   appBar:AppBar(title:const Text('Ride History')),
   body:RefreshIndicator(onRefresh:refresh,child:FutureBuilder<List<Map<String,dynamic>>>(future:future,builder:(context,snapshot){
@@ -769,13 +793,16 @@ class _RideHistoryScreenState extends State<RideHistoryScreen>{
    if(rows.isEmpty)return ListView(children:[const SizedBox(height:100),const Center(child:Text('Your Zenzora rides will appear here.'))]);
    return ListView.separated(padding:const EdgeInsets.all(14),itemCount:rows.length,separatorBuilder:(_,__)=>const SizedBox(height:8),itemBuilder:(context,index){
     final ride=rows[index];
-    return Card(child:ListTile(
-     leading:const CircleAvatar(child:Icon(Icons.directions_car_outlined)),
-     title:Text((ride['status']??'Ride').toString(),style:const TextStyle(fontWeight:FontWeight.w900)),
-     subtitle:Text('${ride['pickup_address']??''} → ${ride['destination_address']??''}\n${ride['created_at']??''}'),
-     isThreeLine:true,
-     trailing:Text(ngn(ride['estimated_fare'])),
-    ));
+    return Card(child:Column(children:[
+     ListTile(
+      leading:const CircleAvatar(child:Icon(Icons.directions_car_outlined)),
+      title:Text((ride['status']??'Ride').toString(),style:const TextStyle(fontWeight:FontWeight.w900)),
+      subtitle:Text('${ride['pickup_address']??''} → ${ride['destination_address']??''}\n${ride['created_at']??''}'),
+      isThreeLine:true,
+      trailing:Text(ngn(ride['estimated_fare'])),
+     ),
+     if(ride['payment_method']=='paystack'&&['pending','failed'].contains(ride['payment_status']))Align(alignment:Alignment.centerRight,child:TextButton.icon(onPressed:()=>_payRide(ride),icon:const Icon(Icons.payment),label:const Text('Pay / Retry payment'))),
+    ]));
    });
   })),
  );
