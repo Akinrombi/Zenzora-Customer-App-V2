@@ -18,5 +18,6 @@ Future<void> main() async{
  try{await Supabase.initialize(url:supabaseUrl,publishableKey:supabaseKey);backendReady=true;}
  catch(error,stack){_recordZenzoraError('Supabase startup: $error',stack);}
  await PaymentMethodPreference.load();
+ await AppThemePreference.load();
  runApp(ZenzoraApp(backendReady:backendReady,errorState:zenzoraError));
 }
