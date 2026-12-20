@@ -502,7 +502,7 @@ class ProfileTab extends StatelessWidget {
  _ProfileRow(icon:Icons.settings_outlined,title:'Settings',tap:()=>Navigator.push(context,MaterialPageRoute(builder:(_)=>const SettingsScreen()))),
  _ProfileRow(icon:Icons.privacy_tip_outlined,title:'Privacy Policy',tap:()=>launchUrl(Uri.parse('https://zenzora-company.onrender.com/privacy.html'),mode:LaunchMode.externalApplication)),
  _ProfileRow(icon:Icons.delete_outline,title:'Delete Account',danger:true,tap:()=>Navigator.push(context,MaterialPageRoute(builder:(_)=>const DeleteAccountScreen()))),
- ListTile(leading:const Icon(Icons.logout,color:ZenzoraTheme.danger),title:const Text('Sign out',style:TextStyle(color:ZenzoraTheme.danger)),onTap:()=>supabase.auth.signOut()),
+ ListTile(leading:const Icon(Icons.logout,color:ZenzoraTheme.danger),title:const Text('Sign out',style:TextStyle(color:ZenzoraTheme.danger)),onTap:()async{await CustomerPushNotifications.unregisterForUser();await supabase.auth.signOut();}),
  ]);});}
 }
 class _ProfileRow extends StatelessWidget{const _ProfileRow({required this.icon,required this.title,required this.tap,this.danger=false});final IconData icon;final String title;final VoidCallback tap;final bool danger;@override Widget build(BuildContext context)=>ListTile(contentPadding:EdgeInsets.zero,leading:Icon(icon,color:danger?ZenzoraTheme.danger:ZenzoraTheme.green),title:Text(title,style:TextStyle(fontWeight:FontWeight.w700,color:danger?ZenzoraTheme.danger:ZenzoraTheme.ink)),trailing:const Icon(Icons.chevron_right),onTap:tap);}
