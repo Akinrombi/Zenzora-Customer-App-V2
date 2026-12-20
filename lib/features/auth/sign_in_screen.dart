@@ -56,8 +56,8 @@ class _SignInScreenState extends State<SignInScreen> {
     }
     if (email.text.trim().isEmpty ||
         !email.text.contains('@') ||
-        password.text.length < 6) {
-      showError('Enter a valid email and a password with at least 6 characters.');
+        password.text.length < 8) {
+      showError('Enter a valid email and a password with at least 8 characters.');
       return;
     }
     setState(() => busy = true);
