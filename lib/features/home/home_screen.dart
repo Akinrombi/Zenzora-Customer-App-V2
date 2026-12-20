@@ -112,7 +112,7 @@ class _FoodTabState extends State<FoodTab>{
   if(['Drinks','Groceries','Household'].contains(category)){final q=category.toLowerCase();rows=rows.where((x)=>x.type.toLowerCase().contains(q)||x.items.any((i)=>(i['category']??'').toString().toLowerCase().contains(q))).toList();}
   final q=search.text.trim().toLowerCase();
   if(q.isNotEmpty)rows=rows.where((x)=>x.name.toLowerCase().contains(q)||x.address.toLowerCase().contains(q)||x.items.any((i)=>(i['name']??'').toString().toLowerCase().contains(q))).toList();
-  if(rows.isEmpty)return Column(children:[const SizedBox(height:28),const Icon(Icons.storefront_outlined,size:50,color:ZenzoraTheme.muted),const SizedBox(height:10),const Text('No stores found',style:TextStyle(fontWeight:FontWeight.w800)),TextButton(onPressed:(){search.clear();setState(()=>category='All');},child:const Text('Clear filters'))]);
+  if(rows.isEmpty){return Column(children:[const SizedBox(height:28),const Icon(Icons.storefront_outlined,size:50,color:ZenzoraTheme.muted),const SizedBox(height:10),const Text('No stores found',style:TextStyle(fontWeight:FontWeight.w800)),TextButton(onPressed:(){search.clear();setState(()=>category='All');},child:const Text('Clear filters'))]);
   return Column(children:rows.map((x)=>StoreTile(store:x)).toList());
  }),
  ]);
@@ -297,14 +297,14 @@ class _CheckoutScreenState extends State<CheckoutScreen>{
     return;
    }
    cart.clear();
-   if(mounted)await showDialog(context:context,builder:(_)=>AlertDialog(
+   if(mounted){await showDialog(context:context,builder:(_)=>AlertDialog(
     content:Column(mainAxisSize:MainAxisSize.min,children:[
      const AnimatedSuccessCheck(size:86),const SizedBox(height:12),
      const Text('Your food don land soon!',style:TextStyle(fontSize:18,fontWeight:FontWeight.w900)),
      Text('Order: $orderId'),
     ]),
     actions:[TextButton(onPressed:()=>Navigator.pop(context),child:const Text('Done'))],
-   ));
+   ))};
   }catch(error){if(mounted)ScaffoldMessenger.of(context).showSnackBar(SnackBar(backgroundColor:ZenzoraTheme.danger,content:Text(error.toString().replaceFirst('Exception: ',''))));}
   finally{if(mounted)setState(()=>busy=false);}
  }
@@ -319,7 +319,7 @@ class _CheckoutScreenState extends State<CheckoutScreen>{
     if(rows.isEmpty)return Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
      const Text('No saved address yet. Add one and place its map pin.'),
      OutlinedButton.icon(onPressed:editAddresses,icon:const Icon(Icons.add_location_alt_outlined),label:const Text('Add delivery address')),
-    ]);
+    ])};
     return Column(children:[
      ...rows.map((a)=>RadioListTile<String>(
       value:a['id'].toString(),groupValue:selected,title:Text(a['label']??'Address'),
