@@ -55,15 +55,15 @@ class _ZenzoraAppState extends State<ZenzoraApp>{
   }
  }
  @override void dispose(){_subscription?.cancel();super.dispose();}
- @override Widget build(BuildContext context)=>MaterialApp(
-  title:'Zenzora',debugShowCheckedModeBanner:false,theme:ZenzoraTheme.light,
+ @override Widget build(BuildContext context)=>ValueListenableBuilder<ThemeMode>(valueListenable:AppThemePreference.notifier,builder:(context,mode,_)=>MaterialApp(
+  title:'Zenzora',debugShowCheckedModeBanner:false,theme:ZenzoraTheme.light,darkTheme:ZenzoraTheme.dark,themeMode:mode,
   scaffoldMessengerKey:zenzoraMessengerKey,
   home:AuthGate(backendReady:widget.backendReady),
   builder:(context,child)=>Stack(fit:StackFit.expand,children:[
    child??const SizedBox.shrink(),
    ValueListenableBuilder<String?>(valueListenable:widget.errorState,builder:(context,error,_)=>error==null?const SizedBox.shrink():_DiagnosticOverlay(error:error,onClose:(){if(widget.errorState is ValueNotifier<String?>){(widget.errorState as ValueNotifier<String?>).value=null;}})),
   ]),
- );
+  ));
 }
 class _DiagnosticOverlay extends StatelessWidget{
  const _DiagnosticOverlay({required this.error,required this.onClose});
