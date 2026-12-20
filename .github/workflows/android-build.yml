@@ -18,6 +18,18 @@ jobs:
         run: flutter create --platforms=android --org com.zenzora --project-name customer .
       - name: Set Android app label
         run: sed -i 's/android:label="customer"/android:label="Zenzora"/' android/app/src/main/AndroidManifest.xml
+      - name: Set Firebase-compatible Android minimum SDK
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          for name in ['android/app/build.gradle.kts', 'android/app/build.gradle']:
+              p = Path(name)
+              if p.exists():
+                  s = p.read_text()
+                  s = s.replace('minSdk = flutter.minSdkVersion', 'minSdk = 23')
+                  s = s.replace('minSdkVersion flutter.minSdkVersion', 'minSdkVersion 23')
+                  p.write_text(s)
+          PY
       - name: Configure Android location permissions
         run: |
           python3 - <<'PY'
