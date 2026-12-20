@@ -24,11 +24,43 @@ jobs:
           from pathlib import Path
           p = Path('android/app/src/main/AndroidManifest.xml')
           s = p.read_text()
-          permissions = '  <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />\n  <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />\n'
+          permissions = '  <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />\n  <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />\n  <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />\n'
           if 'android.permission.ACCESS_FINE_LOCATION' not in s:
               s = s.replace('<application', permissions + '<application', 1)
+          start = s.index('<application')
+          end = s.index('>', start) + 1
+          metadata = '\n        <meta-data android:name="com.google.firebase.messaging.default_notification_channel_id" android:value="com.zenzora.customer.orders" />'
+          if 'default_notification_channel_id' not in s:
+              s = s[:end] + metadata + s[end:]
           p.write_text(s)
           PY
+      - name: Create Android notification channel
+        run: |
+          mkdir -p android/app/src/main/kotlin/com/zenzora/customer
+          cat > android/app/src/main/kotlin/com/zenzora/customer/MainActivity.kt <<'EOF'
+          package com.zenzora.customer
+
+          import android.app.NotificationChannel
+          import android.app.NotificationManager
+          import android.os.Build
+          import android.os.Bundle
+          import io.flutter.embedding.android.FlutterActivity
+
+          class MainActivity : FlutterActivity() {
+            override fun onCreate(savedInstanceState: Bundle?) {
+              super.onCreate(savedInstanceState)
+              if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                val channel = NotificationChannel(
+                  "com.zenzora.customer.orders",
+                  "Zenzora order updates",
+                  NotificationManager.IMPORTANCE_HIGH
+                )
+                channel.description = "Order status and delivery updates"
+                getSystemService(NotificationManager::class.java).createNotificationChannel(channel)
+              }
+            }
+          }
+          EOF
       - name: Configure native OAuth callback
         run: |
           python3 - <<'PY'
@@ -88,6 +120,17 @@ jobs:
               {'CFBundleURLSchemes': ['com.zenzora.customer']},
           ]
           p.write_bytes(plistlib.dumps(data))
+          podfile = Path('ios/Podfile')
+          if podfile.exists():
+              pod = podfile.read_text()
+              import re
+              pod = re.sub(r"platform :ios, ['\\\"][0-9.]+['\\\"]", "platform :ios, '15.0'", pod)
+              podfile.write_text(pod)
+          project = Path('ios/Runner.xcodeproj/project.pbxproj')
+          if project.exists():
+              project_text = project.read_text()
+              project_text = re.sub(r'IPHONEOS_DEPLOYMENT_TARGET = [0-9.]+;', 'IPHONEOS_DEPLOYMENT_TARGET = 15.0;', project_text)
+              project.write_text(project_text)
           PY
       - name: Install packages
         run: flutter pub get
