@@ -9,7 +9,6 @@ import 'theme/zenzora_theme.dart';
 import 'features/customer/customer_data.dart';
 import 'services/customer_push_notifications.dart';
 
-final zenzoraMessengerKey=GlobalKey<ScaffoldMessengerState>();
 
 class ZenzoraApp extends StatefulWidget{
  const ZenzoraApp({super.key,required this.backendReady,required this.errorState});
@@ -47,18 +46,17 @@ class _ZenzoraAppState extends State<ZenzoraApp>{
    final data=response.data;
    final success=response.status<400&&(data is Map?data['success']==true:true);
    if(success&&type=='order')CustomerCart.instance.clear();
-   zenzoraMessengerKey.currentState?.showSnackBar(SnackBar(
+   customerScaffoldMessengerKey.currentState?.showSnackBar(SnackBar(
     backgroundColor:success?ZenzoraTheme.green:ZenzoraTheme.danger,
     content:Text(success?'Payment confirmed successfully.':(data is Map?(data['error']??'Payment verification is pending.').toString():'Payment verification is pending.')),
    ));
   }catch(e){
-   zenzoraMessengerKey.currentState?.showSnackBar(SnackBar(backgroundColor:ZenzoraTheme.danger,content:Text('Payment verification could not complete: $e')));
+   customerScaffoldMessengerKey.currentState?.showSnackBar(SnackBar(backgroundColor:ZenzoraTheme.danger,content:Text('Payment verification could not complete: $e')));
   }
  }
  @override void dispose(){_subscription?.cancel();super.dispose();}
  @override Widget build(BuildContext context)=>ValueListenableBuilder<ThemeMode>(valueListenable:AppThemePreference.notifier,builder:(context,mode,_)=>MaterialApp(
   title:'Zenzora',debugShowCheckedModeBanner:false,scaffoldMessengerKey:customerScaffoldMessengerKey,theme:ZenzoraTheme.light,darkTheme:ZenzoraTheme.dark,themeMode:mode,
-  scaffoldMessengerKey:zenzoraMessengerKey,
   home:AuthGate(backendReady:widget.backendReady),
   builder:(context,child)=>Stack(fit:StackFit.expand,children:[
    child??const SizedBox.shrink(),
