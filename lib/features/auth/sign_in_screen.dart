@@ -54,10 +54,11 @@ class _SignInScreenState extends State<SignInScreen> {
       showError('Enter your full name and phone number.');
       return;
     }
+    final minimumPasswordLength = createAccount ? 8 : 6;
     if (email.text.trim().isEmpty ||
         !email.text.contains('@') ||
-        password.text.length < 6) {
-      showError('Enter a valid email and a password with at least 6 characters.');
+        password.text.length < minimumPasswordLength) {
+      showError('Enter a valid email and a password with at least $minimumPasswordLength characters.');
       return;
     }
     setState(() => busy = true);
@@ -90,19 +91,6 @@ class _SignInScreenState extends State<SignInScreen> {
       }
     } finally {
       if (mounted) setState(() => busy = false);
-    }
-  }
-
-  Future<void> google() async {
-    try {
-      await Supabase.instance.client.auth.signInWithOAuth(
-        OAuthProvider.google,
-        redirectTo: 'com.zenzora.customer://login-callback',
-      );
-    } catch (_) {
-      if (mounted) {
-        showError('Google sign-in is not enabled in Supabase yet. Use email and password for now.');
-      }
     }
   }
 
@@ -269,11 +257,6 @@ class _SignInScreenState extends State<SignInScreen> {
                         fontWeight: FontWeight.w700,
                       ),
                     ),
-                  ),
-                  OutlinedButton.icon(
-                    onPressed: busy || !widget.backendReady ? null : google,
-                    icon: const Icon(Icons.g_mobiledata, size: 28),
-                    label: const Text('Continue with Google'),
                   ),
                   if (widget.backendReady)
                     TextButton(

@@ -1,4 +1,6 @@
+import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 final supabase = Supabase.instance.client;
 
@@ -120,7 +122,7 @@ class CustomerData {
   static Future<List<Map<String, dynamic>>> activity() async {
     if (supabase.auth.currentUser == null) return [];
     final rows = await supabase.from('orders')
-        .select('id,order_number,vendor_id,customer_name,items,total,delivery_fee,status,payment_status,created_at,delivery_address')
+        .select('id,order_number,vendor_id,customer_name,items,total,delivery_fee,discount_amount,refunded_amount,is_partially_refunded,status,payment_status,created_at,delivered_at,delivery_address')
         .eq('customer_id', userId).order('created_at', ascending: false).limit(50);
     return List<Map<String, dynamic>>.from(rows);
   }
@@ -162,4 +164,34 @@ class CustomerCart {
     if (lines.isEmpty) { vendorId = null; vendorName = null; }
   }
   void clear() { lines.clear(); vendorId = null; vendorName = null; }
+}
+
+class PaymentMethodPreference {
+ static const _key='zenzora_customer_payment_method';
+ static String selected='paystack';
+ static Future<void> load() async {
+  final prefs=await SharedPreferences.getInstance();
+  final value=prefs.getString(_key);
+  if(value!=null&&['paystack','wallet','pay_on_delivery'].contains(value))selected=value;
+ }
+ static Future<void> save(String value) async {
+  if(!['paystack','wallet','pay_on_delivery'].contains(value))return;
+  selected=value;
+  final prefs=await SharedPreferences.getInstance();
+  await prefs.setString(_key,value);
+ }
+}
+
+class AppThemePreference {
+ static const _key='zenzora_customer_theme_mode';
+ static final ValueNotifier<ThemeMode> notifier=ValueNotifier<ThemeMode>(ThemeMode.light);
+ static Future<void> load() async {
+  final prefs=await SharedPreferences.getInstance();
+  notifier.value=prefs.getString(_key)=='dark'?ThemeMode.dark:ThemeMode.light;
+ }
+ static Future<void> setMode(ThemeMode mode) async {
+  notifier.value=mode;
+  final prefs=await SharedPreferences.getInstance();
+  await prefs.setString(_key,mode==ThemeMode.dark?'dark':'light');
+ }
 }

@@ -7,8 +7,8 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import 'features/auth/auth_gate.dart';
 import 'theme/zenzora_theme.dart';
 import 'features/customer/customer_data.dart';
+import 'services/customer_push_notifications.dart';
 
-final zenzoraMessengerKey=GlobalKey<ScaffoldMessengerState>();
 
 class ZenzoraApp extends StatefulWidget{
  const ZenzoraApp({super.key,required this.backendReady,required this.errorState});
@@ -46,24 +46,23 @@ class _ZenzoraAppState extends State<ZenzoraApp>{
    final data=response.data;
    final success=response.status<400&&(data is Map?data['success']==true:true);
    if(success&&type=='order')CustomerCart.instance.clear();
-   zenzoraMessengerKey.currentState?.showSnackBar(SnackBar(
+   customerScaffoldMessengerKey.currentState?.showSnackBar(SnackBar(
     backgroundColor:success?ZenzoraTheme.green:ZenzoraTheme.danger,
     content:Text(success?'Payment confirmed successfully.':(data is Map?(data['error']??'Payment verification is pending.').toString():'Payment verification is pending.')),
    ));
   }catch(e){
-   zenzoraMessengerKey.currentState?.showSnackBar(SnackBar(backgroundColor:ZenzoraTheme.danger,content:Text('Payment verification could not complete: $e')));
+   customerScaffoldMessengerKey.currentState?.showSnackBar(SnackBar(backgroundColor:ZenzoraTheme.danger,content:Text('Payment verification could not complete: $e')));
   }
  }
  @override void dispose(){_subscription?.cancel();super.dispose();}
- @override Widget build(BuildContext context)=>MaterialApp(
-  title:'Zenzora',debugShowCheckedModeBanner:false,theme:ZenzoraTheme.light,
-  scaffoldMessengerKey:zenzoraMessengerKey,
+ @override Widget build(BuildContext context)=>ValueListenableBuilder<ThemeMode>(valueListenable:AppThemePreference.notifier,builder:(context,mode,_)=>MaterialApp(
+  title:'Zenzora',debugShowCheckedModeBanner:false,scaffoldMessengerKey:customerScaffoldMessengerKey,theme:ZenzoraTheme.light,darkTheme:ZenzoraTheme.dark,themeMode:mode,
   home:AuthGate(backendReady:widget.backendReady),
   builder:(context,child)=>Stack(fit:StackFit.expand,children:[
    child??const SizedBox.shrink(),
    ValueListenableBuilder<String?>(valueListenable:widget.errorState,builder:(context,error,_)=>error==null?const SizedBox.shrink():_DiagnosticOverlay(error:error,onClose:(){if(widget.errorState is ValueNotifier<String?>){(widget.errorState as ValueNotifier<String?>).value=null;}})),
   ]),
- );
+  ));
 }
 class _DiagnosticOverlay extends StatelessWidget{
  const _DiagnosticOverlay({required this.error,required this.onClose});

@@ -7,5 +7,7 @@ void main() {
     await tester.pumpWidget(ZenzoraApp(backendReady: false, errorState: ValueNotifier<String?>(null)));
     expect(find.text('Good food. Easy living.'), findsOneWidget);
     expect(find.text('Sign in'), findsOneWidget);
+    expect(find.text('Continue with Google'), findsNothing);
+    expect(find.text('New to Zenzora? Create account'), findsOneWidget);
   });
 }
