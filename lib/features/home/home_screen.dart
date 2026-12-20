@@ -428,12 +428,16 @@ class SupportScreen extends StatelessWidget{
 }
 class SettingsScreen extends StatelessWidget{
  const SettingsScreen({super.key});
- Future<void> _showInfo(BuildContext context,String title,String message)=>showDialog<void>(context:context,builder:(_)=>AlertDialog(title:Text(title),content:Text(message),actions:[TextButton(onPressed:()=>Navigator.pop(context),child:const Text('Close'))]));
  @override Widget build(BuildContext context)=>Scaffold(
   appBar:AppBar(title:const Text('Settings')),
   body:ListView(children:[
-   ListTile(leading:const Icon(Icons.palette_outlined),title:const Text('Appearance'),subtitle:const Text('Clean Apple White theme'),trailing:const Icon(Icons.chevron_right),onTap:()=>_showInfo(context,'Appearance','Clean Apple White is the only theme currently available. Theme switching is not enabled yet.')),
-   ListTile(leading:const Icon(Icons.language_outlined),title:const Text('Language'),subtitle:const Text('English'),trailing:const Icon(Icons.chevron_right),onTap:()=>_showInfo(context,'Language','English is currently the only supported app language. More languages are not enabled yet.')),
+   const Padding(padding:EdgeInsets.fromLTRB(16,16,16,4),child:Text('Appearance',style:TextStyle(fontWeight:FontWeight.w900))),
+   ValueListenableBuilder<ThemeMode>(valueListenable:AppThemePreference.notifier,builder:(context,mode,_)=>Column(children:[
+    RadioListTile<ThemeMode>(value:ThemeMode.light,groupValue:mode,onChanged:(value){if(value!=null)AppThemePreference.setMode(value);},secondary:const Icon(Icons.light_mode_outlined),title:const Text('Light'),subtitle:const Text('Clean Apple White')),
+    RadioListTile<ThemeMode>(value:ThemeMode.dark,groupValue:mode,onChanged:(value){if(value!=null)AppThemePreference.setMode(value);},secondary:const Icon(Icons.dark_mode_outlined),title:const Text('Dark'),subtitle:const Text('Low-light appearance')),
+   ])),
+   const Divider(),
+   const ListTile(leading:Icon(Icons.language_outlined),title:Text('Language'),subtitle:Text('English — currently the only supported language')),
    const ListTile(leading:Icon(Icons.info_outline),title:Text('App version'),subtitle:Text('2.0.0')),
   ]));
 }
