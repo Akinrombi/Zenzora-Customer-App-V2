@@ -1,4 +1,5 @@
 import 'package:supabase_flutter/supabase_flutter.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 final supabase = Supabase.instance.client;
 
@@ -162,4 +163,20 @@ class CustomerCart {
     if (lines.isEmpty) { vendorId = null; vendorName = null; }
   }
   void clear() { lines.clear(); vendorId = null; vendorName = null; }
+}
+
+class PaymentMethodPreference {
+ static const _key='zenzora_customer_payment_method';
+ static String selected='paystack';
+ static Future<void> load() async {
+  final prefs=await SharedPreferences.getInstance();
+  final value=prefs.getString(_key);
+  if(value!=null&&['paystack','wallet','pay_on_delivery'].contains(value))selected=value;
+ }
+ static Future<void> save(String value) async {
+  if(!['paystack','wallet','pay_on_delivery'].contains(value))return;
+  selected=value;
+  final prefs=await SharedPreferences.getInstance();
+  await prefs.setString(_key,value);
+ }
 }
