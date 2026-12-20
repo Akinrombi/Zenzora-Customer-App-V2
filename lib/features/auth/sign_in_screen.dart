@@ -54,10 +54,11 @@ class _SignInScreenState extends State<SignInScreen> {
       showError('Enter your full name and phone number.');
       return;
     }
+    final minimumPasswordLength = createAccount ? 8 : 6;
     if (email.text.trim().isEmpty ||
         !email.text.contains('@') ||
-        password.text.length < 8) {
-      showError('Enter a valid email and a password with at least 8 characters.');
+        password.text.length < minimumPasswordLength) {
+      showError('Enter a valid email and a password with at least $minimumPasswordLength characters.');
       return;
     }
     setState(() => busy = true);
