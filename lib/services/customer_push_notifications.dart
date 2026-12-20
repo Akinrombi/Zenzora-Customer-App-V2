@@ -77,28 +77,31 @@ class CustomerPushNotifications {
   }
 
   static Future<void> _saveToken(String token) async {
-    final client = Supabase.instance.client;
-    final user = client.auth.currentUser;
-    if (user == null || token.isEmpty) return;
-    final prefs = await SharedPreferences.getInstance();
-    final key = 'zenzora_fcm_token_${user.id}';
-    final previous = prefs.getString(key);
-    if (previous != null && previous != token) {
-      await client.from('customer_fcm_tokens').delete()
-          .eq('user_id', user.id).eq('token', previous);
+    try {
+      final client = Supabase.instance.client;
+      final user = client.auth.currentUser;
+      if (user == null || token.isEmpty) return;
+      final prefs = await SharedPreferences.getInstance();
+      final key = 'zenzora_fcm_token_${user.id}';
+      final previous = prefs.getString(key);
+      if (previous != null && previous != token) {
+        await client.from('customer_fcm_tokens').delete()
+            .eq('user_id', user.id).eq('token', previous);
+      }
+      await client.from('customer_fcm_tokens').upsert(
+        {
+          'user_id': user.id,
+          'token': token,
+          'platform': 'android',
+          'updated_at': DateTime.now().toIso8601String(),
+        },
+        onConflict: 'user_id,token',
+      );
+      await prefs.setString(key, token);
+    } catch (error) {
+      debugPrint('Could not save Zenzora push token: $error');
     }
-    await client.from('customer_fcm_tokens').upsert(
-      {
-        'user_id': user.id,
-        'token': token,
-        'platform': 'android',
-        'updated_at': DateTime.now().toIso8601String(),
-      },
-      onConflict: 'user_id,token',
-    );
-    await prefs.setString(key, token);
   }
-
   static Future<void> unregisterForUser() async {
     if (!_initialized || kIsWeb || !Platform.isAndroid) return;
     final client = Supabase.instance.client;
