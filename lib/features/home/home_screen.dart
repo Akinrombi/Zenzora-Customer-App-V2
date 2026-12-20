@@ -725,7 +725,8 @@ class ActivityScreen extends StatelessWidget{
  Future<void> _rateOrder(BuildContext context,Map<String,dynamic> order)async{
   try{
    final existing=await supabase.from('customer_reviews').select('id').eq('order_id',order['id']).eq('customer_id',CustomerData.userId).maybeSingle();
-   if(existing!=null){if(context.mounted)ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('You have already rated this order.')));return;}
+   if(!context.mounted)return;
+   if(existing!=null){ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('You have already rated this order.')));return;}
    final review=await showModalBottomSheet<Map<String,dynamic>>(context:context,isScrollControlled:true,builder:(_)=>const ReviewOrderSheet());
    if(review==null||!context.mounted)return;
    await supabase.from('customer_reviews').insert({
