@@ -697,15 +697,54 @@ class ActivityScreen extends StatelessWidget{
        onPressed:()=>_reportMissing(context,r),icon:const Icon(Icons.report_gmailerrorred_outlined,color:Colors.red),
        label:const Text('Report Missing Item',style:TextStyle(color:Colors.red,fontWeight:FontWeight.w800)),
       )),
+      if(r['status']=='delivered')Align(alignment:Alignment.centerRight,child:TextButton.icon(
+       onPressed:()=>_rateOrder(context,r),icon:const Icon(Icons.star_outline,color:ZenzoraTheme.green),
+       label:const Text('Rate this order',style:TextStyle(color:ZenzoraTheme.green,fontWeight:FontWeight.w800)),
+      )),
      ])));
     }).toList());
    },
   ),
  );
+  Future<void> _rateOrder(BuildContext context,Map<String,dynamic> order)async{
+  try{
+   final existing=await supabase.from('customer_reviews').select('id').eq('order_id',order['id']).eq('customer_id',CustomerData.userId).maybeSingle();
+   if(existing!=null){if(context.mounted)ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('You have already rated this order.')));return;}
+   final review=await showModalBottomSheet<Map<String,dynamic>>(context:context,isScrollControlled:true,builder:(_)=>const ReviewOrderSheet());
+   if(review==null||!context.mounted)return;
+   await supabase.from('customer_reviews').insert({
+    'customer_id':CustomerData.userId,'order_id':order['id'],'vendor_id':order['vendor_id'],
+    'rating':review['rating'],'review_text':review['review_text']??'',
+   });
+   if(context.mounted)ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('Thank you. Your review has been submitted.')));
+  }catch(e){if(context.mounted)ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text('Could not submit review: $e')));}
+ }
  Future<void> _reportMissing(BuildContext context,Map<String,dynamic> order)async{
   final result=await showModalBottomSheet<Map<String,dynamic>>(context:context,isScrollControlled:true,backgroundColor:Colors.transparent,builder:(_)=>ReportMissingItemSheet(order:order));
   if(result!=null&&context.mounted)ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text(result['message']?.toString()??'Your report was sent.')));
  }
+}
+
+class ReviewOrderSheet extends StatefulWidget{
+ const ReviewOrderSheet({super.key});
+ @override State<ReviewOrderSheet> createState()=>_ReviewOrderSheetState();
+}
+class _ReviewOrderSheetState extends State<ReviewOrderSheet>{
+ int rating=5;final comment=TextEditingController();
+ @override void dispose(){comment.dispose();super.dispose();}
+ @override Widget build(BuildContext context)=>Padding(
+  padding:EdgeInsets.only(left:20,right:20,top:24,bottom:MediaQuery.of(context).viewInsets.bottom+24),
+  child:Column(mainAxisSize:MainAxisSize.min,crossAxisAlignment:CrossAxisAlignment.stretch,children:[
+   const Text('Rate your order',style:TextStyle(fontSize:20,fontWeight:FontWeight.w900)),
+   const SizedBox(height:8),
+   const Text('How was your experience with this vendor?'),
+   const SizedBox(height:10),
+   Row(mainAxisAlignment:MainAxisAlignment.center,children:List.generate(5,(index)=>IconButton(onPressed:()=>setState(()=>rating=index+1),icon:Icon(index<rating?Icons.star:Icons.star_border,color:const Color(0xFFF5A623),size:34)))),
+   TextField(controller:comment,maxLines:3,maxLength:500,decoration:const InputDecoration(labelText:'Write a review (optional)',hintText:'Share what went well or what could improve')),
+   const SizedBox(height:12),
+   FilledButton(onPressed:()=>Navigator.pop(context,{'rating':rating,'review_text':comment.text.trim()}),child:const Text('Submit review')),
+  ]),
+ );
 }
 
 class RideHistoryScreen extends StatefulWidget{
