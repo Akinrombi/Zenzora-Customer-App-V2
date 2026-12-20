@@ -652,6 +652,7 @@ class _SupportConversationScreenState extends State<SupportConversationScreen>{
   try{
    await supabase.from('customer_support_messages').insert({'conversation_id':widget.conversationId,'sender_id':user.id,'message':textValue});
    await supabase.from('customer_support_conversations').update({'updated_at':DateTime.now().toIso8601String()}).eq('id',widget.conversationId).eq('customer_id',user.id);
+   if(!mounted)return;
    message.clear();await refresh();
   }catch(e){if(mounted)ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text('Message could not be sent: $e')));}
   finally{if(mounted)setState(()=>sending=false);}
