@@ -316,6 +316,7 @@ class _MapLocationPickerScreenState extends State<MapLocationPickerScreen>{
  final address=TextEditingController();
  LatLng? point;
  bool locating=false;
+ final MapController mapController=MapController();
  @override void initState(){super.initState();address.text=widget.initial?.address??'';point=widget.initial?.point;}
  @override void dispose(){address.dispose();super.dispose();}
  Future<void> useCurrentLocation()async{
@@ -327,7 +328,7 @@ class _MapLocationPickerScreenState extends State<MapLocationPickerScreen>{
    if(permission==LocationPermission.denied)throw Exception('Location permission was denied.');
    if(permission==LocationPermission.deniedForever)throw Exception('Allow location access in your phone settings.');
    final p=await Geolocator.getCurrentPosition(locationSettings:const LocationSettings(accuracy:LocationAccuracy.high,timeLimit:Duration(seconds:20)));
-   if(mounted)setState(()=>point=LatLng(p.latitude,p.longitude));
+   if(mounted){final selected=LatLng(p.latitude,p.longitude);setState(()=>point=selected);mapController.move(selected,15);}
   }catch(e){if(mounted)ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text(e.toString().replaceFirst('Exception: ',''))));}
   finally{if(mounted)setState(()=>locating=false);}
  }
@@ -339,6 +340,7 @@ class _MapLocationPickerScreenState extends State<MapLocationPickerScreen>{
   appBar:AppBar(title:Text(widget.title)),
   body:Column(children:[
    Expanded(child:FlutterMap(
+    mapController:mapController,
     options:MapOptions(initialCenter:point??const LatLng(6.5244,3.3792),initialZoom:point==null?11:15,onTap:(tap,p)=>setState(()=>point=p)),
     children:[
      TileLayer(urlTemplate:'https://tile.openstreetmap.org/{z}/{x}/{y}.png',userAgentPackageName:'com.zenzora.customer'),
