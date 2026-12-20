@@ -389,85 +389,123 @@ class SettingsScreen extends StatelessWidget{
    const ListTile(leading:Icon(Icons.info_outline),title:Text('App version'),subtitle:Text('2.0.0')),
   ]));
 }
-class DeleteAccountScreen extends StatelessWidget{const DeleteAccountScreen({super.key});@override Widget build(BuildContext context)=>Scaffold(appBar:AppBar(title:const Text('Delete Account')),body:const Padding(padding:EdgeInsets.all(20),child:Text('Account deletion requires a verified server-side endpoint so orders and financial records are handled safely. This feature is not enabled yet. Please contact Zenzora support for account deletion.')));}
+class DeleteAccountScreen extends StatefulWidget {
+ const DeleteAccountScreen({super.key});
+ @override State<DeleteAccountScreen> createState()=>_DeleteAccountScreenState();
+}
+class _DeleteAccountScreenState extends State<DeleteAccountScreen>{
+ bool confirmed=false,busy=false;String? reference,error;
+ Future<void> submit()async{
+  final user=supabase.auth.currentUser;
+  if(user==null||user.email==null){setState(()=>error='Sign in again before requesting account deletion.');return;}
+  if(!confirmed){setState(()=>error='Confirm that you want to request account deletion.');return;}
+  setState(()=>{busy=true,error=null});
+  try{
+   final response=await supabase.functions.invoke('request-privacy-action',body:{
+    'email':user.email,
+    'request_type':'account_deletion',
+    'service':'customer',
+    'message':'Account deletion requested from the signed-in Zenzora customer app.',
+    'website':'',
+   });
+   final data=response.data is Map?Map<String,dynamic>.from(response.data):<String,dynamic>{};
+   if(response.status>=400||data['accepted']!=true)throw Exception(data['error']??'We could not submit your request.');
+   if(mounted)setState(()=>reference=(data['reference']??'Submitted').toString());
+  }catch(e){if(mounted)setState(()=>error=e.toString().replaceFirst('Exception: ',''));}
+  finally{if(mounted)setState(()=>busy=false);}
+ }
+ @override Widget build(BuildContext context)=>Scaffold(
+  appBar:AppBar(title:const Text('Delete Account')),
+  body:ListView(padding:const EdgeInsets.all(20),children:[
+   const Icon(Icons.delete_forever_outlined,color:ZenzoraTheme.danger,size:52),
+   const SizedBox(height:14),
+   const Text('Request account deletion',style:TextStyle(fontSize:22,fontWeight:FontWeight.w900)),
+   const SizedBox(height:10),
+   const Text('Submit a request to delete your Zenzora customer account. Our team must verify and process the request. Your account is not deleted immediately when you submit this form.'),
+   const SizedBox(height:12),
+   const Text('Some order, payment, refund and fraud-prevention records may need to be retained where required by law or for legitimate financial records. Personal data not required for those purposes should be deleted or de-identified.'),
+   if(reference!=null)...[
+    const SizedBox(height:18),
+    const Text('Your request has been received.',style:TextStyle(fontWeight:FontWeight.w900,color:ZenzoraTheme.green)),
+    SelectableText('Reference: $reference'),
+    const Text('Keep this reference for follow-up. Sign out after you have saved it.'),
+   ]else...[
+    const SizedBox(height:16),
+    CheckboxListTile(value:confirmed,onChanged:busy?(v){}:(v)=>setState(()=>confirmed=v==true),contentPadding:EdgeInsets.zero,controlAffinity:ListTileControlAffinity.leading,title:const Text('I understand this submits an account deletion request.')),
+    if(error!=null)Text(error!,style:const TextStyle(color:ZenzoraTheme.danger)),
+    FilledButton(onPressed:busy?null:submit,child:busy?const CircularProgressIndicator(color:Colors.white):const Text('Submit deletion request')),
+   ],
+  ]),
+ ); 
+}
 
 
 class WalletScreen extends StatefulWidget {
-  const WalletScreen({super.key});
-  @override
-  State<WalletScreen> createState() => _WalletScreenState();
+ const WalletScreen({super.key});
+ @override State<WalletScreen> createState()=>_WalletScreenState();
 }
-class _WalletScreenState extends State<WalletScreen> {
-  final amount = TextEditingController();
-  late Future<Map<String, dynamic>?> balance;
-  @override
-  void initState() {
-    super.initState();
-    balance = CustomerData.wallet();
-  }
-  @override
-  void dispose() {
-    amount.dispose();
-    super.dispose();
-  }
-  Future<void> topUp() async {
-    try {
-      final value = int.tryParse(amount.text);
-      if (value == null || value < 500) {
-        if (mounted) {
-          ScaffoldMessenger.of(context).showSnackBar(
-            const SnackBar(content: Text('Enter an amount of at least ₦500.')),
-          );
-        }
-        return;
-      }
-      final response = await supabase.functions.invoke(
-        'wallet-paystack',
-        body: {'action': 'initialize', 'amount': value, 'platform': 'native'},
-      );
-      final data = Map<String, dynamic>.from(response.data);
-      if (response.status >= 400) throw Exception(data['error'] ?? 'Could not start wallet top-up.');
-      await launchUrl(
-        Uri.parse(data['authorization_url'].toString()),
-        mode: LaunchMode.externalApplication,
-      );
-      if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Complete payment in your browser, then return to Zenzora.')),
-      );
-    } catch (error) {
-      if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(error.toString())),
-      );
-    }
-  }
-  @override
-  Widget build(BuildContext context) => Scaffold(
-    appBar: AppBar(title: const Text('Wallet')),
-    body: FutureBuilder<Map<String, dynamic>?>(
-      future: balance,
-      builder: (context, snapshot) => ListView(
-        padding: const EdgeInsets.all(20),
-        children: [
-          const Text('Available balance'),
-          Text(
-            ngn(snapshot.data?['balance'] ?? 0),
-            style: const TextStyle(fontSize: 30, fontWeight: FontWeight.w900),
-          ),
-          TextField(
-            controller: amount,
-            keyboardType: TextInputType.number,
-            decoration: const InputDecoration(labelText: 'Top-up amount (₦)'),
-          ),
-          FilledButton(
-            onPressed: topUp,
-            child: const Text('Add Money with Paystack'),
-          ),
-        ],
-      ),
-    ),
-  );
+class _WalletScreenState extends State<WalletScreen> with WidgetsBindingObserver {
+ final amount=TextEditingController();
+ late Future<Map<String,dynamic>?> balance;
+ late Future<List<Map<String,dynamic>>> transactions;
+ @override void initState(){
+  super.initState();
+  WidgetsBinding.instance.addObserver(this);
+  _reload();
+ }
+ void _reload(){
+  balance=CustomerData.wallet();
+  transactions=supabase.from('customer_wallet_transactions').select('transaction_type,amount,description,reference,created_at').eq('user_id',CustomerData.userId).order('created_at',ascending:false).limit(30).then((rows)=>List<Map<String,dynamic>>.from(rows));
+ }
+ @override void didChangeAppLifecycleState(AppLifecycleState state){
+  if(state==AppLifecycleState.resumed&&mounted)setState(_reload);
+ }
+ Future<void> refresh()async{setState(_reload);await Future.wait([balance,transactions]);}
+ @override void dispose(){WidgetsBinding.instance.removeObserver(this);amount.dispose();super.dispose();}
+ Future<void> topUp()async{
+  final value=int.tryParse(amount.text.trim());
+  if(value==null||value<500){ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('Enter an amount of at least ₦500.')));return;}
+  try{
+   final response=await supabase.functions.invoke('wallet-paystack',body:{'action':'initialize','amount':value,'platform':'native'});
+   final data=Map<String,dynamic>.from(response.data);
+   if(response.status>=400||data['authorization_url']==null)throw Exception(data['error']??'Could not start wallet top-up.');
+   final launched=await launchUrl(Uri.parse(data['authorization_url'].toString()),mode:LaunchMode.externalApplication);
+   if(!launched)throw Exception('Could not open the secure Paystack checkout page.');
+   if(mounted)ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('Complete payment with Paystack. Your wallet will refresh when you return.')));
+  }catch(e){if(mounted)ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text(e.toString().replaceFirst('Exception: ',''))));}
+ }
+ @override Widget build(BuildContext context)=>Scaffold(
+  appBar:AppBar(title:const Text('Wallet')),
+  body:RefreshIndicator(onRefresh:refresh,child:ListView(padding:const EdgeInsets.all(20),children:[
+   const Text('Available balance'),
+   FutureBuilder<Map<String,dynamic>?>(future:balance,builder:(context,snapshot){
+    if(snapshot.connectionState==ConnectionState.waiting)return const Padding(padding:EdgeInsets.symmetric(vertical:14),child:LinearProgressIndicator());
+    if(snapshot.hasError)return Row(children:[const Expanded(child:Text('Could not load your wallet balance.')),TextButton(onPressed:refresh,child:const Text('Retry'))]);
+    return Text(ngn(snapshot.data?['balance']??0),style:const TextStyle(fontSize:30,fontWeight:FontWeight.w900));
+   }),
+   const SizedBox(height:16),
+   TextField(controller:amount,keyboardType:TextInputType.number,decoration:const InputDecoration(labelText:'Top-up amount (₦)',prefixText:'₦')),
+   const SizedBox(height:8),
+   FilledButton(onPressed:topUp,child:const Text('Add Money with Paystack')),
+   const SizedBox(height:24),
+   const Text('Recent transactions',style:TextStyle(fontSize:18,fontWeight:FontWeight.w900)),
+   FutureBuilder<List<Map<String,dynamic>>>(future:transactions,builder:(context,snapshot){
+    if(snapshot.connectionState==ConnectionState.waiting)return const Padding(padding:EdgeInsets.all(14),child:Center(child:CircularProgressIndicator()));
+    if(snapshot.hasError)return const Padding(padding:EdgeInsets.all(12),child:Text('Transaction history is temporarily unavailable.'));
+    final rows=snapshot.data??[];
+    if(rows.isEmpty)return const Padding(padding:EdgeInsets.symmetric(vertical:16),child:Text('No wallet transactions yet.'));
+    return Column(children:rows.map((row)=>ListTile(
+     contentPadding:EdgeInsets.zero,
+     leading:const CircleAvatar(child:Icon(Icons.account_balance_wallet_outlined)),
+     title:Text((row['description']??row['transaction_type']??'Wallet transaction').toString(),maxLines:2,overflow:TextOverflow.ellipsis),
+     subtitle:Text((row['created_at']??'').toString()),
+     trailing:Text(ngn(row['amount']),style:const TextStyle(fontWeight:FontWeight.w900)),
+    )).toList());
+   }),
+   const SizedBox(height:18),
+   const Text('Pull down to refresh your balance and transaction history.',style:TextStyle(fontSize:11,color:ZenzoraTheme.muted)),
+  ])),
+ );
 }
 
 class ActivityScreen extends StatelessWidget{
