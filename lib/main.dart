@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'app.dart';
 import 'features/customer/customer_data.dart';
+import 'services/customer_push_notifications.dart';
 
 const supabaseUrl=String.fromEnvironment('SUPABASE_URL',defaultValue:'https://glkutdkwbrjpiuqcmgwe.supabase.co');
 const supabaseKey=String.fromEnvironment('SUPABASE_ANON_KEY',defaultValue:'sb_publishable_lQkN8HQP2Tm3tPiDYJbrNw_ydO7bqXU');
@@ -19,5 +20,6 @@ Future<void> main() async{
  catch(error,stack){_recordZenzoraError('Supabase startup: $error',stack);}
  await PaymentMethodPreference.load();
  await AppThemePreference.load();
+ await CustomerPushNotifications.initialize();
  runApp(ZenzoraApp(backendReady:backendReady,errorState:zenzoraError));
 }
