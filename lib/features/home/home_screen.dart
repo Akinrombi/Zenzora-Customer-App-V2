@@ -566,15 +566,119 @@ class _PaymentMethodsScreenState extends State<PaymentMethodsScreen>{
    Padding(padding:const EdgeInsets.all(16),child:FilledButton(onPressed:()=>Navigator.pop(context),child:const Text('Done'))),
   ]));
 }
-class SupportScreen extends StatelessWidget{
+class SupportScreen extends StatefulWidget{
  const SupportScreen({super.key});
+ @override State<SupportScreen> createState()=>_SupportScreenState();
+}
+class _SupportScreenState extends State<SupportScreen>{
+ late Future<List<Map<String,dynamic>>> future;
+ @override void initState(){super.initState();future=load();}
+ Future<List<Map<String,dynamic>>> load()async{
+  final user=supabase.auth.currentUser;if(user==null)return [];
+  final rows=await supabase.from('customer_support_conversations').select('id,subject,status,updated_at,created_at').eq('customer_id',user.id).order('updated_at',ascending:false).limit(50);
+  return List<Map<String,dynamic>>.from(rows);
+ }
+ Future<void> refresh()async{setState(()=>future=load());await future;}
+ Future<void> createTicket()async{
+  final subjectOptions=['Order issue','Payment / wallet','Ride issue','Account / privacy','Other'];
+  String subject=subjectOptions.first;final message=TextEditingController();
+  final result=await showDialog<bool>(context:context,builder:(ctx)=>StatefulBuilder(builder:(ctx,setDialogState)=>AlertDialog(
+   title:const Text('Contact Zenzora Support'),
+   content:Column(mainAxisSize:MainAxisSize.min,children:[
+    DropdownButtonFormField<String>(value:subject,items:subjectOptions.map((x)=>DropdownMenuItem(value:x,child:Text(x))).toList(),onChanged:(v)=>setDialogState(()=>subject=v??subject),decoration:const InputDecoration(labelText:'What do you need help with?')),
+    const SizedBox(height:12),
+    TextField(controller:message,maxLines:4,maxLength:1500,decoration:const InputDecoration(labelText:'Describe the issue',hintText:'Include your order or ride reference if relevant.')),
+   ]),
+   actions:[TextButton(onPressed:()=>Navigator.pop(ctx,false),child:const Text('Cancel')),FilledButton(onPressed:()=>Navigator.pop(ctx,true),child:const Text('Send message'))],
+  )));
+  if(result!=true){message.dispose();return;}
+  if(message.text.trim().length<5){message.dispose();if(mounted)ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('Please describe your issue in at least 5 characters.')));return;}
+  try{
+   final user=supabase.auth.currentUser;if(user==null)throw Exception('Sign in to contact support.');
+   final conversation=await supabase.from('customer_support_conversations').insert({'customer_id':user.id,'subject':subject}).select('id').single();
+   await supabase.from('customer_support_messages').insert({'conversation_id':conversation['id'],'sender_id':user.id,'message':message.text.trim()});
+   if(mounted){await refresh();await Navigator.push(context,MaterialPageRoute(builder:(_)=>SupportConversationScreen(conversationId:conversation['id'].toString(),subject:subject,status:'open')));if(mounted)await refresh();}
+  }catch(e){if(mounted)ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text('Could not send your support message: ${e.toString().replaceFirst('Exception: ','')}')));}
+  finally{message.dispose();}
+ }
  @override Widget build(BuildContext context)=>Scaffold(
   appBar:AppBar(title:const Text('Support')),
-  body:ListView(children:[
-   ListTile(leading:const Icon(Icons.shopping_bag_outlined),title:const Text('Order support'),subtitle:const Text('View your orders and keep the order number ready.'),trailing:const Icon(Icons.chevron_right),onTap:()=>Navigator.push(context,MaterialPageRoute(builder:(_)=>const ActivityScreen()))),
-   ListTile(leading:const Icon(Icons.payment_outlined),title:const Text('Payment support'),subtitle:const Text('Open your wallet and check payment activity.'),trailing:const Icon(Icons.chevron_right),onTap:()=>Navigator.push(context,MaterialPageRoute(builder:(_)=>const WalletScreen()))),
-  ]));
+  floatingActionButton:FloatingActionButton.extended(onPressed:createTicket,backgroundColor:ZenzoraTheme.green,foregroundColor:Colors.white,icon:const Icon(Icons.support_agent),label:const Text('New message')),
+  body:RefreshIndicator(onRefresh:refresh,child:FutureBuilder<List<Map<String,dynamic>>>(future:future,builder:(context,snapshot){
+   if(snapshot.connectionState==ConnectionState.waiting)return const Center(child:CircularProgressIndicator());
+   if(snapshot.hasError)return Center(child:Column(mainAxisSize:MainAxisSize.min,children:[const Text('Could not load your support messages.'),TextButton(onPressed:refresh,child:const Text('Retry'))]));
+   final rows=snapshot.data??[];
+   if(rows.isEmpty)return ListView(children:[const SizedBox(height:110),const Center(child:Icon(Icons.support_agent_outlined,size:54,color:ZenzoraTheme.muted)),const Center(child:Text('No support conversations yet.')),const Center(child:Text('Tap New message and our team can help.',style:TextStyle(color:ZenzoraTheme.muted)))]);
+   return ListView.separated(padding:const EdgeInsets.fromLTRB(12,12,12,100),itemCount:rows.length,separatorBuilder:(_,__)=>const Divider(height:1),itemBuilder:(context,index){
+    final row=rows[index];
+    return ListTile(
+     leading:const CircleAvatar(child:Icon(Icons.support_agent_outlined)),
+     title:Text((row['subject']??'Customer support').toString(),style:const TextStyle(fontWeight:FontWeight.w800)),
+     subtitle:Text('Updated ${row['updated_at']??row['created_at']??''}'),
+     trailing:Container(padding:const EdgeInsets.symmetric(horizontal:10,vertical:5),decoration:BoxDecoration(color:row['status']=='closed'?Colors.grey.shade200:const Color(0xFFE8F5EF),borderRadius:BorderRadius.circular(20)),child:Text((row['status']??'open').toString(),style:const TextStyle(fontSize:11,fontWeight:FontWeight.w800))),
+     onTap:()=>Navigator.push(context,MaterialPageRoute(builder:(_)=>SupportConversationScreen(conversationId:row['id'].toString(),subject:(row['subject']??'Support').toString(),status:(row['status']??'open').toString()))).then((_)=>refresh()),
+    );
+   });
+  })),
+ );
 }
+class SupportConversationScreen extends StatefulWidget{
+ const SupportConversationScreen({super.key,required this.conversationId,required this.subject,required this.status});
+ final String conversationId,subject,status;
+ @override State<SupportConversationScreen> createState()=>_SupportConversationScreenState();
+}
+class _SupportConversationScreenState extends State<SupportConversationScreen>{
+ final message=TextEditingController();late Future<List<Map<String,dynamic>>> future;bool sending=false;
+ @override void initState(){super.initState();future=load();}
+ @override void dispose(){message.dispose();super.dispose();}
+ Future<List<Map<String,dynamic>>> load()async{
+  final rows=await supabase.from('customer_support_messages').select('id,sender_id,message,created_at').eq('conversation_id',widget.conversationId).order('created_at',ascending:true);
+  return List<Map<String,dynamic>>.from(rows);
+ }
+ Future<void> refresh()async{setState(()=>future=load());await future;}
+ Future<void> send()async{
+  final textValue=message.text.trim();final user=supabase.auth.currentUser;
+  if(textValue.length<2||user==null||sending)return;
+  setState(()=>sending=true);
+  try{
+   await supabase.from('customer_support_messages').insert({'conversation_id':widget.conversationId,'sender_id':user.id,'message':textValue});
+   await supabase.from('customer_support_conversations').update({'updated_at':DateTime.now().toIso8601String()}).eq('id',widget.conversationId).eq('customer_id',user.id);
+   message.clear();await refresh();
+  }catch(e){if(mounted)ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text('Message could not be sent: $e')));}
+  finally{if(mounted)setState(()=>sending=false);}
+ }
+ @override Widget build(BuildContext context)=>Scaffold(
+  appBar:AppBar(title:Text(widget.subject),actions:[IconButton(onPressed:refresh,icon:const Icon(Icons.refresh))]),
+  body:Column(children:[
+   Expanded(child:RefreshIndicator(onRefresh:refresh,child:FutureBuilder<List<Map<String,dynamic>>>(future:future,builder:(context,snapshot){
+    if(snapshot.connectionState==ConnectionState.waiting)return const Center(child:CircularProgressIndicator());
+    if(snapshot.hasError)return const Center(child:Text('Could not load messages. Tap refresh to try again.'));
+    final rows=snapshot.data??[];
+    if(rows.isEmpty)return const Center(child:Text('Send a message to start this conversation.'));
+    return ListView(padding:const EdgeInsets.all(14),children:rows.map((row){
+     final mine=row['sender_id']==supabase.auth.currentUser?.id;
+     return Align(alignment:mine?Alignment.centerRight:Alignment.centerLeft,child:Container(
+      constraints:BoxConstraints(maxWidth:MediaQuery.of(context).size.width*0.78),
+      margin:const EdgeInsets.symmetric(vertical:5),
+      padding:const EdgeInsets.all(12),
+      decoration:BoxDecoration(color:mine?const Color(0xFFE8F5EF):Theme.of(context).cardColor,borderRadius:BorderRadius.circular(14)),
+      child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
+       Text(mine?'You':'Zenzora Support',style:TextStyle(fontSize:11,fontWeight:FontWeight.w900,color:mine?ZenzoraTheme.green:ZenzoraTheme.muted)),
+       const SizedBox(height:4),Text(row['message'].toString()),
+       const SizedBox(height:4),Text(row['created_at'].toString(),style:const TextStyle(fontSize:10,color:ZenzoraTheme.muted)),
+      ]),
+     ));
+    }).toList());
+   }))),
+   SafeArea(top:false,child:Padding(padding:const EdgeInsets.all(12),child:Row(children:[
+    Expanded(child:TextField(controller:message,minLines:1,maxLines:4,maxLength:1500,decoration:const InputDecoration(hintText:'Write a message',counterText:''))),
+    const SizedBox(width:8),
+    IconButton.filled(onPressed:sending?null:send,icon:sending?const SizedBox(width:18,height:18,child:CircularProgressIndicator(strokeWidth:2,color:Colors.white)):const Icon(Icons.send),color:ZenzoraTheme.green),
+   ]))),
+  ]),
+ );
+}
+
 class SettingsScreen extends StatelessWidget{
  const SettingsScreen({super.key});
  @override Widget build(BuildContext context)=>Scaffold(
