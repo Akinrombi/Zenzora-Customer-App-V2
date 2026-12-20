@@ -747,7 +747,7 @@ class ReviewOrderSheet extends StatefulWidget{
  @override State<ReviewOrderSheet> createState()=>_ReviewOrderSheetState();
 }
 class _ReviewOrderSheetState extends State<ReviewOrderSheet>{
- int rating=5;}
+ int rating=5;
  @override Widget build(BuildContext context)=>Padding(
   padding:EdgeInsets.only(left:20,right:20,top:24,bottom:MediaQuery.of(context).viewInsets.bottom+24),
   child:Column(mainAxisSize:MainAxisSize.min,crossAxisAlignment:CrossAxisAlignment.stretch,children:[
