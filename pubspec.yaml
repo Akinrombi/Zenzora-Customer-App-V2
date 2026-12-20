@@ -3,7 +3,7 @@ description: Zenzora customer app rebuilt with a minimal stable Flutter startup.
 publish_to: "none"
 version: 2.0.0+1
 environment:
-  sdk: ">=3.4.0 <4.0.0"
+  sdk: ">=3.12.0 <4.0.0"
 dependencies:
   flutter:
     sdk: flutter
@@ -12,6 +12,9 @@ dependencies:
   url_launcher: ^6.3.2
   app_links: ^6.4.1
   shared_preferences: ^2.5.3
+  flutter_map: ^8.4.0
+  latlong2: ^0.10.1
+  geolocator: ^14.2.0
 dev_dependencies:
   flutter_test:
     sdk: flutter
