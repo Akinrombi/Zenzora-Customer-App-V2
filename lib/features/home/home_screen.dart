@@ -717,7 +717,7 @@ class _DeleteAccountScreenState extends State<DeleteAccountScreen>{
   if(!confirmed){setState(()=>error='Confirm that you want to request account deletion.');return;}
   setState((){busy=true;error=null;});
   try{
-   final response=await supabase.functions.invoke('request-privacy-action',body:{
+   final response=await supabase.functions.invoke('request-privacy-action-authenticated',body:{
     'email':user.email,
     'request_type':'account_deletion',
     'service':'customer',
