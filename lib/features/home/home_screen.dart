@@ -499,6 +499,7 @@ class ProfileTab extends StatelessWidget {
  _ProfileRow(icon:Icons.credit_card_outlined,title:'Payment Methods',tap:()=>Navigator.push(context,MaterialPageRoute(builder:(_)=>const PaymentMethodsScreen()))),
  _ProfileRow(icon:Icons.support_agent_outlined,title:'Support',tap:()=>Navigator.push(context,MaterialPageRoute(builder:(_)=>const SupportScreen()))),
  _ProfileRow(icon:Icons.settings_outlined,title:'Settings',tap:()=>Navigator.push(context,MaterialPageRoute(builder:(_)=>const SettingsScreen()))),
+ _ProfileRow(icon:Icons.privacy_tip_outlined,title:'Privacy Policy',tap:()=>launchUrl(Uri.parse('https://zenzora-company.onrender.com/privacy.html'),mode:LaunchMode.externalApplication)),
  _ProfileRow(icon:Icons.delete_outline,title:'Delete Account',danger:true,tap:()=>Navigator.push(context,MaterialPageRoute(builder:(_)=>const DeleteAccountScreen()))),
  ListTile(leading:const Icon(Icons.logout,color:ZenzoraTheme.danger),title:const Text('Sign out',style:TextStyle(color:ZenzoraTheme.danger)),onTap:()=>supabase.auth.signOut()),
  ]);});}
@@ -740,6 +741,7 @@ class _DeleteAccountScreenState extends State<DeleteAccountScreen>{
    const Text('Submit a request to delete your Zenzora customer account. Our team must verify and process the request. Your account is not deleted immediately when you submit this form.'),
    const SizedBox(height:12),
    const Text('Some order, payment, refund and fraud-prevention records may need to be retained where required by law or for legitimate financial records. Personal data not required for those purposes should be deleted or de-identified.'),
+   TextButton.icon(onPressed:()=>launchUrl(Uri.parse('https://zenzora-company.onrender.com/delete-account.html?service=customer'),mode:LaunchMode.externalApplication),icon:const Icon(Icons.open_in_new),label:const Text('Submit a request without signing in')),
    if(reference!=null)...[
     const SizedBox(height:18),
     const Text('Your request has been received.',style:TextStyle(fontWeight:FontWeight.w900,color:ZenzoraTheme.green)),
