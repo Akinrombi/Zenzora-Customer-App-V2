@@ -112,7 +112,7 @@ class _FoodTabState extends State<FoodTab>{
   if(['Drinks','Groceries','Household'].contains(category)){final q=category.toLowerCase();rows=rows.where((x)=>x.type.toLowerCase().contains(q)||x.items.any((i)=>(i['category']??'').toString().toLowerCase().contains(q))).toList();}
   final q=search.text.trim().toLowerCase();
   if(q.isNotEmpty)rows=rows.where((x)=>x.name.toLowerCase().contains(q)||x.address.toLowerCase().contains(q)||x.items.any((i)=>(i['name']??'').toString().toLowerCase().contains(q))).toList();
-  if(rows.isEmpty){return Column(children:[const SizedBox(height:28),const Icon(Icons.storefront_outlined,size:50,color:ZenzoraTheme.muted),const SizedBox(height:10),const Text('No stores found',style:TextStyle(fontWeight:FontWeight.w800)),TextButton(onPressed:(){search.clear();setState(()=>category='All');},child:const Text('Clear filters'))]);
+  if(rows.isEmpty)return Column(children:[const SizedBox(height:28),const Icon(Icons.storefront_outlined,size:50,color:ZenzoraTheme.muted),const SizedBox(height:10),const Text('No stores found',style:TextStyle(fontWeight:FontWeight.w800)),TextButton(onPressed:(){search.clear();setState(()=>category='All');},child:const Text('Clear filters'))]);
   return Column(children:rows.map((x)=>StoreTile(store:x)).toList());
  }),
  ]);
