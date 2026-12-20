@@ -810,7 +810,7 @@ class _AddressScreenState extends State<AddressScreen>{
     const SizedBox(height:6),
     Text(pin==null?'Tap the map to place your delivery pin.':'Pin: ${pin!.latitude.toStringAsFixed(5)}, ${pin!.longitude.toStringAsFixed(5)}',style:const TextStyle(fontSize:11,color:ZenzoraTheme.muted)),
     Align(alignment:Alignment.centerLeft,child:TextButton.icon(
-     onPressed:()=>_currentPosition().then((position){setDialogState(()=>pin=LatLng(position.latitude,position.longitude));}).catchError((error){if(ctx.mounted)ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text(error.toString().replaceFirst('Exception: ',''))));}),
+     onPressed:()=>_currentPosition().then((position){setDialogState(()=>pin=LatLng(position.latitude,position.longitude));}).catchError((error){if(ctx.mounted)ScaffoldMessenger.of(ctx).showSnackBar(SnackBar(content:Text(error.toString().replaceFirst('Exception: ',''))));}),
      icon:const Icon(Icons.my_location),label:const Text('Use my current location'),
     )),
     TextField(controller:label,decoration:const InputDecoration(labelText:'Label (Home, Work...)')),
