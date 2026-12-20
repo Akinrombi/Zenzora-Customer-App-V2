@@ -304,7 +304,7 @@ class _CheckoutScreenState extends State<CheckoutScreen>{
      Text('Order: $orderId'),
     ]),
     actions:[TextButton(onPressed:()=>Navigator.pop(context),child:const Text('Done'))],
-   ))};
+   ));}
   }catch(error){if(mounted)ScaffoldMessenger.of(context).showSnackBar(SnackBar(backgroundColor:ZenzoraTheme.danger,content:Text(error.toString().replaceFirst('Exception: ',''))));}
   finally{if(mounted)setState(()=>busy=false);}
  }
@@ -316,10 +316,10 @@ class _CheckoutScreenState extends State<CheckoutScreen>{
     if(snapshot.connectionState==ConnectionState.waiting)return const LinearProgressIndicator();
     if(snapshot.hasError)return Column(children:[const Text('Could not load your addresses.'),TextButton(onPressed:refreshAddresses,child:const Text('Retry'))]);
     final rows=snapshot.data??[];
-    if(rows.isEmpty)return Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
+    if(rows.isEmpty){return Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
      const Text('No saved address yet. Add one and place its map pin.'),
      OutlinedButton.icon(onPressed:editAddresses,icon:const Icon(Icons.add_location_alt_outlined),label:const Text('Add delivery address')),
-    ])};
+    ]);}
     return Column(children:[
      ...rows.map((a)=>RadioListTile<String>(
       value:a['id'].toString(),groupValue:selected,title:Text(a['label']??'Address'),
