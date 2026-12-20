@@ -218,6 +218,15 @@ class _CheckoutScreenState extends State<CheckoutScreen>{
  late Future<List<Map<String,dynamic>>> addresses;String? selected;String method=PaymentMethodPreference.selected;bool busy=false;
  @override void initState(){super.initState();addresses=CustomerData.addresses();}
  Future<void> submit() async {
+    if (supabase.auth.currentUser == null) {
+      final signIn = await showDialog<bool>(context: context, builder: (_) => AlertDialog(
+        title: const Text('Sign in to place your order'),
+        content: const Text('You can browse as a guest, but you need an account to save an address and place an order.'),
+        actions: [TextButton(onPressed: () => Navigator.pop(context, false), child: const Text('Not now')), FilledButton(onPressed: () => Navigator.pop(context, true), child: const Text('Sign in'))],
+      ));
+      if (signIn == true && mounted) Navigator.of(context).popUntil((route) => route.isFirst);
+      return;
+    }
     final rows = await addresses;
     if (!mounted) return;
     final a = rows.firstWhere((x) => x['id'].toString() == selected, orElse: () => {});
@@ -436,7 +445,7 @@ class _RideTabState extends State<RideTab>{
 }
 class ProfileTab extends StatelessWidget {
  const ProfileTab({super.key});
- @override Widget build(BuildContext context){final user=supabase.auth.currentUser;if(user==null)return ListView(padding:const EdgeInsets.all(20),children:[const Text('Browsing as guest',style:TextStyle(fontSize:25,fontWeight:FontWeight.w900)),const Text('Sign in to save addresses and place orders.'),FilledButton(onPressed:()=>supabase.auth.signOut(),child:const Text('Return to sign in'))]);
+ @override Widget build(BuildContext context){final user=supabase.auth.currentUser;if(user==null)return ListView(padding:const EdgeInsets.all(20),children:[const Text('Browsing as guest',style:TextStyle(fontSize:25,fontWeight:FontWeight.w900)),const Text('Sign in to save addresses and place orders.'),FilledButton(onPressed:()=>Navigator.of(context).pop(),child:const Text('Sign in / Create account'))]);
  return FutureBuilder<Map<String,dynamic>?>(future:CustomerData.profile(),builder:(context,snapshot){final p=snapshot.data??{};final name=(p['full_name']??user.userMetadata?['full_name']??'Zenzora customer').toString();return ListView(padding:const EdgeInsets.fromLTRB(20,20,20,140),children:[
  const Text('Profile',style:TextStyle(fontSize:26,fontWeight:FontWeight.w900)),const SizedBox(height:16),
  Card(elevation:0,color:const Color(0xFFF6F7F9),child:ListTile(leading:CircleAvatar(backgroundColor:const Color(0xFFE8F5EF),child:Text(name.isEmpty?'Z':name[0].toUpperCase(),style:const TextStyle(color:ZenzoraTheme.green,fontWeight:FontWeight.w900))),title:Text(name,style:const TextStyle(fontWeight:FontWeight.w900)),subtitle:Text(user.email??''),trailing:const Icon(Icons.chevron_right))),
