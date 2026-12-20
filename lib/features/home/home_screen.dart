@@ -4,6 +4,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:flutter_map/flutter_map.dart';
 import 'package:latlong2/latlong.dart';
 import 'package:geolocator/geolocator.dart';
+import '../../services/customer_push_notifications.dart';
 import 'package:url_launcher/url_launcher.dart';
 import '../customer/customer_data.dart';
 import '../../shared/widgets/premium_motion.dart';
@@ -21,7 +22,7 @@ class _HomeScreenState extends State<HomeScreen>{
  RealtimeChannel? _orderChangeChannel;
  bool _changeSheetOpen=false;
  final Set<String> _handledChangeIds={};
- @override void initState(){super.initState();WidgetsBinding.instance.addPostFrameCallback((_) {_subscribeOrderChanges();_loadPendingOrderChanges();});}
+ @override void initState(){super.initState();unawaited(CustomerPushNotifications.registerForUser());WidgetsBinding.instance.addPostFrameCallback((_) {_subscribeOrderChanges();_loadPendingOrderChanges();});}
  @override void dispose(){final channel=_orderChangeChannel;if(channel!=null){supabase.removeChannel(channel);}super.dispose();}
  void _subscribeOrderChanges(){
   final userId=supabase.auth.currentUser?.id;if(userId==null)return;
