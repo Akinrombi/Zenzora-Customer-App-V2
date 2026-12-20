@@ -9,7 +9,16 @@ class ZenzoraTheme {
   static const border = Color(0xFFF0F1F3);
   static const danger = Color(0xFFB42318);
 
-  static ThemeData get dark => ThemeData.dark(useMaterial3: true).copyWith(\n    colorScheme: ColorScheme.fromSeed(seedColor: green, brightness: Brightness.dark),\n    scaffoldBackgroundColor: const Color(0xFF101614),\n    appBarTheme: const AppBarTheme(backgroundColor: Color(0xFF101614), foregroundColor: Colors.white, elevation: 0),\n    cardColor: const Color(0xFF1B2420),\n  );\n\n  static ThemeData get light {
+  static ThemeData get dark => ThemeData.dark(useMaterial3: true).copyWith(
+    colorScheme: ColorScheme.fromSeed(seedColor: green, brightness: Brightness.dark),
+    scaffoldBackgroundColor: const Color(0xFF101614),
+    appBarTheme: const AppBarTheme(
+      backgroundColor: Color(0xFF101614),
+      foregroundColor: Colors.white,
+      elevation: 0,
+    ),
+    cardColor: const Color(0xFF1B2420),
+  );\n\n  static ThemeData get light {
     final scheme = ColorScheme.fromSeed(
       seedColor: green,
       primary: green,
