@@ -301,33 +301,137 @@ class _CheckoutScreenState extends State<CheckoutScreen>{
  ]));
 }
 
+class MapLocationSelection {
+ const MapLocationSelection({required this.address,required this.point});
+ final String address;
+ final LatLng point;
+}
+class MapLocationPickerScreen extends StatefulWidget {
+ const MapLocationPickerScreen({super.key,required this.title,this.initial});
+ final String title;
+ final MapLocationSelection? initial;
+ @override State<MapLocationPickerScreen> createState()=>_MapLocationPickerScreenState();
+}
+class _MapLocationPickerScreenState extends State<MapLocationPickerScreen>{
+ final address=TextEditingController();
+ LatLng? point;
+ bool locating=false;
+ @override void initState(){super.initState();address.text=widget.initial?.address??'';point=widget.initial?.point;}
+ @override void dispose(){address.dispose();super.dispose();}
+ Future<void> useCurrentLocation()async{
+  setState(()=>locating=true);
+  try{
+   if(!await Geolocator.isLocationServiceEnabled())throw Exception('Turn on Location Services and try again.');
+   var permission=await Geolocator.checkPermission();
+   if(permission==LocationPermission.denied)permission=await Geolocator.requestPermission();
+   if(permission==LocationPermission.denied)throw Exception('Location permission was denied.');
+   if(permission==LocationPermission.deniedForever)throw Exception('Allow location access in your phone settings.');
+   final p=await Geolocator.getCurrentPosition(locationSettings:const LocationSettings(accuracy:LocationAccuracy.high,timeLimit:Duration(seconds:20)));
+   if(mounted)setState(()=>point=LatLng(p.latitude,p.longitude));
+  }catch(e){if(mounted)ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text(e.toString().replaceFirst('Exception: ',''))));}
+  finally{if(mounted)setState(()=>locating=false);}
+ }
+ void confirm(){
+  if(point==null||address.text.trim().isEmpty){ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('Choose a map pin and enter a clear location address.')));return;}
+  Navigator.pop(context,MapLocationSelection(address:address.text.trim(),point:point!));
+ }
+ @override Widget build(BuildContext context)=>Scaffold(
+  appBar:AppBar(title:Text(widget.title)),
+  body:Column(children:[
+   Expanded(child:FlutterMap(
+    options:MapOptions(initialCenter:point??const LatLng(6.5244,3.3792),initialZoom:point==null?11:15,onTap:(tap,p)=>setState(()=>point=p)),
+    children:[
+     TileLayer(urlTemplate:'https://tile.openstreetmap.org/{z}/{x}/{y}.png',userAgentPackageName:'com.zenzora.customer'),
+     if(point!=null)MarkerLayer(markers:[Marker(point:point!,width:48,height:48,child:const Icon(Icons.location_on,color:Colors.red,size:44))]),
+     RichAttributionWidget(attributions:[TextSourceAttribution('OpenStreetMap contributors',onTap:()=>launchUrl(Uri.parse('https://www.openstreetmap.org/copyright')))]),
+    ],
+   )),
+   SafeArea(top:false,child:Padding(padding:const EdgeInsets.all(16),child:Column(children:[
+    Text(point==null?'Tap the map to drop a pin.':'Selected pin: ${point!.latitude.toStringAsFixed(5)}, ${point!.longitude.toStringAsFixed(5)}',style:const TextStyle(fontSize:12,color:ZenzoraTheme.muted)),
+    const SizedBox(height:8),
+    TextField(controller:address,maxLines:2,decoration:const InputDecoration(labelText:'Location address or nearby landmark',prefixIcon:Icon(Icons.location_on_outlined))),
+    Row(children:[
+     Expanded(child:OutlinedButton.icon(onPressed:locating?null:useCurrentLocation,icon:locating?const SizedBox(width:16,height:16,child:CircularProgressIndicator(strokeWidth:2)):const Icon(Icons.my_location),label:const Text('Current location'))),
+     const SizedBox(width:10),
+     Expanded(child:FilledButton(onPressed:confirm,child:const Text('Use this location'))),
+    ]),
+   ]))),
+  ]),
+ );
+}
 class RideTab extends StatefulWidget{const RideTab({super.key});@override State<RideTab> createState()=>_RideTabState();}
 class _RideTabState extends State<RideTab>{
- final from=TextEditingController(),to=TextEditingController();Map<String,dynamic>? quote,booking;bool busy=false;String method='cash';int passengers=1;
+ final from=TextEditingController(),to=TextEditingController();
+ Map<String,dynamic>? quote,booking;
+ LatLng? pickupPoint,destinationPoint;
+ bool busy=false;String method='cash';int passengers=1;
  @override void dispose(){from.dispose();to.dispose();super.dispose();}
+ Future<void> selectLocation(bool pickup)async{
+  final current=pickup?(pickupPoint==null?null:MapLocationSelection(address:from.text,point:pickupPoint!)):(destinationPoint==null?null:MapLocationSelection(address:to.text,point:destinationPoint!));
+  final result=await Navigator.push<MapLocationSelection>(context,MaterialPageRoute(builder:(_)=>MapLocationPickerScreen(title:pickup?'Choose pickup location':'Choose destination',initial:current)));
+  if(result!=null&&mounted)setState((){
+   if(pickup){pickupPoint=result.point;from.text=result.address;}else{destinationPoint=result.point;to.text=result.address;}
+   quote=null;booking=null;
+  });
+ }
  Future<void> request(String action)async{
-  if(from.text.trim().isEmpty||to.text.trim().isEmpty){ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('Enter pickup and destination.')));return;}
-  setState(()=>busy=true);try{final p=await CustomerData.profile();final r=await supabase.functions.invoke('ride-booking',body:{'action':action,'pickup_address':from.text.trim(),'destination_address':to.text.trim(),'customer_phone':p?['phone']??'','payment_method':method,'passengers':passengers});final d=Map<String,dynamic>.from(r.data);if(r.status>=400||d['error']!=null)throw Exception(d['error']??'Ride request failed');if(action=='quote'){setState(()=>quote=d);}else{final id=d['ride_request_id']?.toString()??'';if(id.isEmpty)throw Exception('Ride booking reference missing.');if(method=='paystack'){final init=await supabase.functions.invoke('ride-payment',body:{'action':'initialize','ride_request_id':id,'platform':'native'});final pay=Map<String,dynamic>.from(init.data);if(init.status>=400)throw Exception(pay['error']??'Paystack could not start');await launchUrl(Uri.parse(pay['authorization_url'].toString()),mode:LaunchMode.externalApplication);}setState(()=>booking=d);}}
-  catch(e){if(mounted)ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text(e.toString())));}finally{if(mounted)setState(()=>busy=false);}
+  if(pickupPoint==null||destinationPoint==null||from.text.trim().isEmpty||to.text.trim().isEmpty){ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('Choose both pickup and destination pins on the map.')));return;}
+  setState(()=>busy=true);
+  try{
+   final p=await CustomerData.profile();
+   final r=await supabase.functions.invoke('ride-booking',body:{
+    'action':action,'pickup_address':from.text.trim(),'destination_address':to.text.trim(),
+    'pickup_lat':pickupPoint!.latitude,'pickup_lng':pickupPoint!.longitude,
+    'destination_lat':destinationPoint!.latitude,'destination_lng':destinationPoint!.longitude,
+    'customer_phone':p?['phone']??'','payment_method':method,'passenger_count':passengers,
+   });
+   final d=Map<String,dynamic>.from(r.data);
+   if(r.status>=400||d['error']!=null)throw Exception(d['error']??'Ride request failed');
+   if(action=='quote'){setState(()=>quote=d);}
+   else{
+    final id=d['ride_request_id']?.toString()??'';
+    if(id.isEmpty)throw Exception('Ride booking reference missing.');
+    if(method=='paystack'){
+     final init=await supabase.functions.invoke('ride-payment',body:{'action':'initialize','ride_request_id':id,'platform':'native'});
+     final pay=Map<String,dynamic>.from(init.data);
+     if(init.status>=400||pay['authorization_url']==null)throw Exception(pay['error']??'Paystack could not start');
+     final launched=await launchUrl(Uri.parse(pay['authorization_url'].toString()),mode:LaunchMode.externalApplication);
+     if(!launched)throw Exception('Could not open Paystack checkout.');
+    }
+    setState(()=>booking=d);
+   }
+  }catch(e){if(mounted)ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text(e.toString().replaceFirst('Exception: ',''))));}
+  finally{if(mounted)setState(()=>busy=false);}
  }
  @override Widget build(BuildContext context)=>ListView(padding:const EdgeInsets.fromLTRB(18,18,18,140),children:[
- const Text('Ride with Zenzora',style:TextStyle(fontSize:26,fontWeight:FontWeight.w900)),const Text('Get where you need to go, comfortably.',style:TextStyle(color:ZenzoraTheme.muted)),
- const SizedBox(height:18),Container(height:140,decoration:BoxDecoration(color:const Color(0xFFE8F5EF),borderRadius:BorderRadius.circular(20)),child:const Center(child:Column(mainAxisSize:MainAxisSize.min,children:[Icon(Icons.map_outlined,size:42,color:ZenzoraTheme.green),Text('Map preview'),Text('Live map requires map provider setup.',style:TextStyle(color:ZenzoraTheme.muted,fontSize:12))]))),
- const SizedBox(height:18),TextField(controller:from,decoration:const InputDecoration(prefixIcon:Icon(Icons.my_location),labelText:'Pickup location')),const SizedBox(height:12),TextField(controller:to,decoration:const InputDecoration(prefixIcon:Icon(Icons.location_on_outlined),labelText:'Destination')),
- Row(children:[const Expanded(child:Text('Passengers')),DropdownButton<int>(value:passengers,items:[1,2,3,4].map((n)=>DropdownMenuItem(value:n,child:Text(n.toString()))).toList(),onChanged:(v)=>setState(()=>passengers=v??1))]),
- const Text('Payment method',style:TextStyle(fontWeight:FontWeight.w800)),for(final x in {'cash':'Cash','paystack':'Paystack','wallet':'Wallet'}.entries)RadioListTile<String>(dense:true,value:x.key,groupValue:method,title:Text(x.value),onChanged:(v)=>setState(()=>method=v!)),
- FilledButton(onPressed:busy?null:()=>request('quote'),child:busy?const CircularProgressIndicator(color:Colors.white):const Text('Calculate Fare')),
- if (quote != null) ...[
-   Text(ngn(quote!['estimated_fare']),
-     style: const TextStyle(fontSize: 28, fontWeight: FontWeight.w900)),
-   Text((quote!['distance_km'] ?? '—').toString() + ' km • ' +
-     (quote!['estimated_duration_minutes'] ?? '—').toString() + ' min estimated'),
-   FilledButton(onPressed: busy ? null : () => request('create'),
-     child: const Text('Book Ride')),
- ],
- if(booking!=null)Card(color:const Color(0xFFE8F5EF),child:ListTile(leading:const CircularProgressIndicator(),title:const Text('Searching for a rider…'),subtitle:Text('Booking: '+(booking!['ride_request_id']??'Created').toString()+'\nRider matching and live tracking appear after a driver accepts.'))),
- ]);}
-
+  const Text('Ride with Zenzora',style:TextStyle(fontSize:26,fontWeight:FontWeight.w900)),
+  const Text('Choose your pickup and destination on the map.',style:TextStyle(color:ZenzoraTheme.muted)),
+  const SizedBox(height:18),
+  if(pickupPoint!=null&&destinationPoint!=null)SizedBox(height:190,child:ClipRRect(borderRadius:BorderRadius.circular(18),child:FlutterMap(
+   options:MapOptions(initialCenter:LatLng((pickupPoint!.latitude+destinationPoint!.latitude)/2,(pickupPoint!.longitude+destinationPoint!.longitude)/2),initialZoom:11),
+   children:[
+    TileLayer(urlTemplate:'https://tile.openstreetmap.org/{z}/{x}/{y}.png',userAgentPackageName:'com.zenzora.customer'),
+    PolylineLayer(polylines:[Polyline(points:[pickupPoint!,destinationPoint!],strokeWidth:4,color:ZenzoraTheme.green)]),
+    MarkerLayer(markers:[Marker(point:pickupPoint!,width:38,height:38,child:const Icon(Icons.trip_origin,color:ZenzoraTheme.green,size:32)),Marker(point:destinationPoint!,width:38,height:38,child:const Icon(Icons.location_on,color:Colors.red,size:34))]),
+    RichAttributionWidget(attributions:[TextSourceAttribution('OpenStreetMap contributors',onTap:()=>launchUrl(Uri.parse('https://www.openstreetmap.org/copyright')))]),
+   ],
+  ))),
+  const SizedBox(height:12),
+  ListTile(shape:RoundedRectangleBorder(borderRadius:BorderRadius.circular(14),side:const BorderSide(color:ZenzoraTheme.border)),leading:const Icon(Icons.my_location,color:ZenzoraTheme.green),title:Text(from.text.isEmpty?'Choose pickup location':from.text),subtitle:const Text('Pickup'),trailing:const Icon(Icons.map_outlined),onTap:()=>selectLocation(true)),
+  const SizedBox(height:8),
+  ListTile(shape:RoundedRectangleBorder(borderRadius:BorderRadius.circular(14),side:const BorderSide(color:ZenzoraTheme.border)),leading:const Icon(Icons.location_on_outlined,color:Colors.red),title:Text(to.text.isEmpty?'Choose destination':to.text),subtitle:const Text('Destination'),trailing:const Icon(Icons.map_outlined),onTap:()=>selectLocation(false)),
+  Row(children:[const Expanded(child:Text('Passengers')),DropdownButton<int>(value:passengers,items:[1,2,3,4].map((n)=>DropdownMenuItem(value:n,child:Text(n.toString()))).toList(),onChanged:(v)=>setState(()=>passengers=v??1))]),
+  const Text('Payment method',style:TextStyle(fontWeight:FontWeight.w800)),
+  for(final x in {'cash':'Cash','paystack':'Paystack','wallet':'Wallet'}.entries)RadioListTile<String>(dense:true,value:x.key,groupValue:method,title:Text(x.value),onChanged:(v)=>setState(()=>method=v!)),
+  FilledButton(onPressed:busy?null:()=>request('quote'),child:busy?const CircularProgressIndicator(color:Colors.white):const Text('Calculate Fare')),
+  if(quote!=null)...[
+   Text(ngn(quote!['estimated_fare']),style:const TextStyle(fontSize:28,fontWeight:FontWeight.w900)),
+   Text('${quote!['distance_km']} km • ${quote!['estimated_duration_minutes']} min estimated'),
+   FilledButton(onPressed:busy?null:()=>request('create'),child:const Text('Book Ride')),
+  ],
+  if(booking!=null)Card(color:const Color(0xFFE8F5EF),child:ListTile(leading:const Icon(Icons.directions_car,color:ZenzoraTheme.green),title:const Text('Ride request created'),subtitle:Text('Booking: ${booking!['ride_request_id']??'Created'}\\nWaiting for a driver to accept.'))),
+ ]);
+}
 class ProfileTab extends StatelessWidget {
  const ProfileTab({super.key});
  @override Widget build(BuildContext context){final user=supabase.auth.currentUser;if(user==null)return ListView(padding:const EdgeInsets.all(20),children:[const Text('Browsing as guest',style:TextStyle(fontSize:25,fontWeight:FontWeight.w900)),const Text('Sign in to save addresses and place orders.'),FilledButton(onPressed:()=>supabase.auth.signOut(),child:const Text('Return to sign in'))]);
