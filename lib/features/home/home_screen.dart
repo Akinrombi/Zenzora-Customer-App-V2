@@ -1,8 +1,6 @@
 import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
-
-final supabase = Supabase.instance.client;
 import 'package:flutter_map/flutter_map.dart';
 import 'package:latlong2/latlong.dart';
 import 'package:geolocator/geolocator.dart';
@@ -11,6 +9,8 @@ import 'package:url_launcher/url_launcher.dart';
 import '../customer/customer_data.dart';
 import '../../shared/widgets/premium_motion.dart';
 import '../../theme/zenzora_theme.dart';
+
+final supabase = Supabase.instance.client;
 
 const foodFallback='https://images.unsplash.com/photo-1565299624946-b28f40a0ae38?w=1000&q=85';
 String ngn(dynamic v)=>'₦${(double.tryParse('$v')??0).toStringAsFixed(0)}';
