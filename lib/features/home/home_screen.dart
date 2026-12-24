@@ -10,6 +10,8 @@ import '../customer/customer_data.dart';
 import '../../shared/widgets/premium_motion.dart';
 import '../../theme/zenzora_theme.dart';
 
+final supabase = Supabase.instance.client;
+
 const foodFallback='https://images.unsplash.com/photo-1565299624946-b28f40a0ae38?w=1000&q=85';
 String ngn(dynamic v)=>'₦${(double.tryParse('$v')??0).toStringAsFixed(0)}';
 
@@ -160,7 +162,7 @@ class _VendorScreenState extends State<VendorScreen> with SingleTickerProviderSt
        subtitle:Text(ngn(item['price'])+'\\n'+(item['description']??'').toString(),maxLines:2,overflow:TextOverflow.ellipsis),
        trailing:FilledButton(onPressed:store.open?(){try{CustomerCart.instance.add(item,store.id,store.name);setState((){});ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text(item['name'].toString()+' added to cart')));}catch(e){ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text(e.toString())));}}:null,child:const Text('ADD')),
       ))).toList()),
-      FutureBuilder<List<Map<String,dynamic>>>(future:supabase.from('customer_reviews').select('rating,review_text,created_at').eq('vendor_id',store.id).order('created_at',ascending:false).limit(30).then((x)=>List<Map<String,dynamic>>.from(x)),
+      FutureBuilder<List<Map<String,dynamic>>>(future:supabase.from('customer_reviews').select('rating,review_text,created_at').eq('vendor_id',store.id).order('created_at',ascending:false).limit(30),
        builder:(c,s){if(s.connectionState==ConnectionState.waiting)return const Center(child:CircularProgressIndicator());if(s.hasError)return const Center(child:Text('Reviews unavailable.'));final rows=s.data??[];if(rows.isEmpty)return const Center(child:Text('No customer reviews yet.'));return ListView(children:rows.map((r)=>ListTile(leading:const Icon(Icons.star,color:Color(0xFFFFB020)),title:Text(r['rating'].toString()+' / 5'),subtitle:Text((r['review_text']??'No written comment').toString()))).toList());}),
       ListView(children:[ListTile(leading:const Icon(Icons.location_on_outlined),title:const Text('Address'),subtitle:Text(store.address)),ListTile(leading:const Icon(Icons.storefront_outlined),title:const Text('Store status'),subtitle:Text(store.open?'Accepting orders':'Not accepting orders')),const ListTile(leading:Icon(Icons.delivery_dining_outlined),title:Text('Delivery fee'),subtitle:Text('Calculated at checkout from your delivery address.'))]),
      ])),
