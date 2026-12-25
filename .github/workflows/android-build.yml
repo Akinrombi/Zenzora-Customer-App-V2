@@ -55,12 +55,12 @@ jobs:
           from pathlib import Path
           p = Path('android/app/src/main/AndroidManifest.xml')
           s = p.read_text()
-          permissions = '  <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />\\n  <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />\\n  <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />\\n'
+          permissions = '  <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />\n  <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />\n  <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />\n'
           if 'android.permission.ACCESS_FINE_LOCATION' not in s:
               s = s.replace('<application', permissions + '<application', 1)
           start = s.index('<application')
           end = s.index('>', start) + 1
-          metadata = '\\n        <meta-data android:name="com.google.firebase.messaging.default_notification_channel_id" android:value="com.zenzora.customer.orders" />'
+          metadata = '\n        <meta-data android:name="com.google.firebase.messaging.default_notification_channel_id" android:value="com.zenzora.customer.orders" />'
           if 'default_notification_channel_id' not in s:
               s = s[:end] + metadata + s[end:]
           p.write_text(s)
@@ -110,7 +110,7 @@ jobs:
                   <category android:name="android.intent.category.BROWSABLE" />
                   <data android:scheme="zenzora" android:host="payment" android:path="/callback" />
                 </intent-filter>"""
-          s = s.replace('</activity>', callback + payment_callback + '\\n            </activity>')
+          s = s.replace('</activity>', callback + payment_callback + '\n            </activity>')
           p.write_text(s)
           PY
       - name: Install packages
@@ -159,7 +159,7 @@ jobs:
               for index, line in enumerate(lines):
                   if line.strip().startswith("platform :ios,"):
                       lines[index] = "platform :ios, '15.0'"
-              podfile.write_text("\\n".join(lines) + "\\n")
+              podfile.write_text("\n".join(lines) + "\n")
           project = Path('ios/Runner.xcodeproj/project.pbxproj')
           if project.exists():
               project_text = project.read_text()
