@@ -1,7 +1,7 @@
 name: Android build
 on:
   push:
-    branches: [main, customer-app-real-build]
+    branches: [main, customer-app-real-build, feature/customer-premium-minimal-ui]
   pull_request:
     branches: [main]
   workflow_dispatch:
