@@ -56,7 +56,7 @@ class _HomeScreenState extends State<HomeScreen>{
   finally{_changeSheetOpen=false;if(mounted)Future<void>.delayed(const Duration(milliseconds:500),_loadPendingOrderChanges);}
  }
  @override Widget build(BuildContext context)=>Scaffold(
- body:SafeArea(child:IndexedStack(index:tab,children:[HomeTab(onFood:(category)=>setState((){tab=1;foodCategory=category;})),FoodTab(key:ValueKey(foodCategory),initialCategory:foodCategory),const RideTab(),const ProfileTab()])),
+ body:SafeArea(child:IndexedStack(index:tab,children:[HomeTab(onFood:(category)=>setState((){if(category=='Ride'){tab=2;}else if(category=='Profile'){tab=3;}else{tab=1;foodCategory=category;}})),FoodTab(key:ValueKey(foodCategory),initialCategory:foodCategory),const RideTab(),const ProfileTab()])),
  bottomNavigationBar:NavigationBar(selectedIndex:tab,onDestinationSelected:(v)=>setState(()=>tab=v),indicatorColor:ZenzoraTheme.green.withValues(alpha:.12),destinations:const[
   NavigationDestination(icon:Icon(Icons.home_outlined),selectedIcon:Icon(Icons.home),label:'Home'),
   NavigationDestination(icon:Icon(Icons.restaurant_outlined),selectedIcon:Icon(Icons.restaurant),label:'Food'),
@@ -73,9 +73,9 @@ class _HomeTabState extends State<HomeTab>{
  late Future<List<CustomerStore>> stores;late Future<String?> name;late Future<Map<String,dynamic>?> profile;
  @override void initState(){super.initState();stores=CustomerData.stores(type:'food');name=CustomerData.customerName();profile=CustomerData.profile();}
  @override Widget build(BuildContext context)=>RefreshIndicator(onRefresh:()async{setState(()=>stores=CustomerData.stores(type:'food'));await stores;},child:ListView(padding:const EdgeInsets.fromLTRB(16,12,16,24),children:[
-  Row(children:[const Text('Zenzora',style:TextStyle(fontSize:24,fontWeight:FontWeight.w900,color:ZenzoraTheme.ink,letterSpacing:-.7)),const Spacer(),IconButton(onPressed:()=>Navigator.push(context,MaterialPageRoute(builder:(_)=>const CartScreen())),icon:const Icon(Icons.shopping_bag_outlined,color:ZenzoraTheme.ink)),FutureBuilder<Map<String,dynamic>?>(future:profile,builder:(c,s){final url=(s.data?['avatar_url']??'').toString();final n=(s.data?['full_name']??supabase.auth.currentUser?.userMetadata?['full_name']??'Z').toString();return CircleAvatar(radius:20,backgroundColor:const Color(0xFFE8F5EF),backgroundImage:url.startsWith('http')?NetworkImage(url):null,child:url.startsWith('http')?null:Text(n.isEmpty?'Z':n[0].toUpperCase(),style:const TextStyle(color:ZenzoraTheme.green,fontWeight:FontWeight.w800)));})]),
+  Row(children:[const Text('Zenzora',style:TextStyle(fontSize:24,fontWeight:FontWeight.w900,color:ZenzoraTheme.ink,letterSpacing:-.7)),const Spacer(),IconButton(onPressed:()=>Navigator.push(context,MaterialPageRoute(builder:(_)=>const CartScreen())),icon:const Icon(Icons.shopping_bag_outlined,color:ZenzoraTheme.ink)),FutureBuilder<Map<String,dynamic>?>(future:profile,builder:(c,s){final url=(s.data?['avatar_url']??'').toString();final n=(s.data?['full_name']??supabase.auth.currentUser?.userMetadata?['full_name']??'Z').toString();return InkWell(onTap:()=>widget.onFood('Profile'),borderRadius:BorderRadius.circular(24),child:CircleAvatar(radius:20,backgroundColor:const Color(0xFFE8F5EF),backgroundImage:url.startsWith('http')?NetworkImage(url):null,child:url.startsWith('http')?null:Text(n.isEmpty?'Z':n[0].toUpperCase(),style:const TextStyle(color:ZenzoraTheme.green,fontWeight:FontWeight.w800))));})]),
   const SizedBox(height:18),
-  FutureBuilder<String?>(future:name,builder:(c,s)=>Text(s.data==null?'Hello there':'Hello, \${s.data}',style:const TextStyle(fontSize:25,fontWeight:FontWeight.w900,color:ZenzoraTheme.ink,letterSpacing:-.7))),
+  FutureBuilder<String?>(future:name,builder:(c,s)=>Text(s.data==null?'Hello there':'Hello, ${s.data}',style:const TextStyle(fontSize:25,fontWeight:FontWeight.w900,color:ZenzoraTheme.ink,letterSpacing:-.7))),
   const SizedBox(height:3),const Text('Lagos, Nigeria',style:TextStyle(color:ZenzoraTheme.muted,fontSize:13)),
   const SizedBox(height:18),
   InkWell(onTap:()=>widget.onFood(null),borderRadius:BorderRadius.circular(15),child:Container(height:52,padding:const EdgeInsets.symmetric(horizontal:15),decoration:BoxDecoration(color:const Color(0xFFF7F8FA),borderRadius:BorderRadius.circular(15)),child:const Row(children:[Icon(Icons.search,color:ZenzoraTheme.muted),SizedBox(width:10),Text('Search restaurants or dishes',style:TextStyle(color:ZenzoraTheme.muted,fontSize:14))]))),
@@ -447,8 +447,8 @@ class _RideTabState extends State<RideTab>{
  }
  @override Widget build(BuildContext context){
   final center=pickupPoint??destinationPoint??const LatLng(6.5244,3.3792);
-  return LayoutBuilder(builder:(context,constraints)=>Column(children:[
-   Expanded(flex:65,child:FlutterMap(key:ValueKey('\${pickupPoint?.latitude}-\${pickupPoint?.longitude}-\${destinationPoint?.latitude}-\${destinationPoint?.longitude}'),options:MapOptions(initialCenter:center,initialZoom:13),children:[
+  return LayoutBuilder(builder:(context,_)=>Column(children:[
+   Expanded(flex:65,child:FlutterMap(key:ValueKey('${pickupPoint?.latitude}-${pickupPoint?.longitude}-${destinationPoint?.latitude}-${destinationPoint?.longitude}'),options:MapOptions(initialCenter:center,initialZoom:13),children:[
     TileLayer(urlTemplate:'https://tile.openstreetmap.org/{z}/{x}/{y}.png',userAgentPackageName:'com.zenzora.customer'),
     if(pickupPoint!=null&&destinationPoint!=null)PolylineLayer(polylines:[Polyline(points:[pickupPoint!,destinationPoint!],strokeWidth:5,color:ZenzoraTheme.green)]),
     MarkerLayer(markers:[if(pickupPoint!=null)Marker(point:pickupPoint!,width:42,height:42,child:const Icon(Icons.location_pin,color:ZenzoraTheme.green,size:40)),if(destinationPoint!=null)Marker(point:destinationPoint!,width:42,height:42,child:const Icon(Icons.location_pin,color:Color(0xFFE04444),size:40))]),
