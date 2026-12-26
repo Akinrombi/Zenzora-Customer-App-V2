@@ -30,6 +30,7 @@ class ZenzoraTheme {
       brightness: Brightness.light,
     );
     return ThemeData(
+      fontFamily: 'Inter',
       useMaterial3: true,
       colorScheme: scheme,
       scaffoldBackgroundColor: Colors.white,
