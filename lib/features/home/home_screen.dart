@@ -829,6 +829,29 @@ class _WalletScreenState extends State<WalletScreen> with WidgetsBindingObserver
  );
 }
 
+
+Future<void> showCustomerOrderChat(BuildContext context,Map<String,dynamic> order)async{
+ final orderId=(order['id']??'').toString(),vendorId=(order['vendor_id']??'').toString(),customerId=supabase.auth.currentUser?.id??'';
+ if(orderId.isEmpty||vendorId.isEmpty||customerId.isEmpty)return;
+ final controller=TextEditingController();
+ await showModalBottomSheet<void>(context:context,isScrollControlled:true,backgroundColor:Colors.transparent,builder:(ctx){
+  bool sending=false;
+  return StatefulBuilder(builder:(ctx,setSheet)=>Padding(padding:EdgeInsets.only(bottom:MediaQuery.of(ctx).viewInsets.bottom),child:Container(height:MediaQuery.of(ctx).size.height*.72,decoration:const BoxDecoration(color:Colors.white,borderRadius:BorderRadius.vertical(top:Radius.circular(24))),child:Column(children:[
+   Padding(padding:const EdgeInsets.all(16),child:Row(children:[const Icon(Icons.chat_bubble_outline,color:ZenzoraTheme.green),const SizedBox(width:9),Expanded(child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[const Text('Store chat',style:TextStyle(fontSize:17,fontWeight:FontWeight.w800)),Text('Order #${order['order_number']??orderId.substring(0,8)} · Private conversation',style:const TextStyle(fontSize:11,color:Colors.black54))]))])),
+   const Divider(height:1),
+   Expanded(child:StreamBuilder<List<Map<String,dynamic>>>(stream:supabase.from('order_chat_messages').stream(primaryKey:['id']).eq('order_id',orderId).order('created_at'),builder:(ctx,snapshot){
+    if(snapshot.hasError)return Center(child:Text('Chat error: ${snapshot.error}'));
+    if(!snapshot.hasData)return const Center(child:CircularProgressIndicator());
+    final rows=snapshot.data!;
+    if(rows.isEmpty)return const Center(child:Text('No messages yet. Send a message to the store.'));
+    return ListView.builder(padding:const EdgeInsets.all(14),itemCount:rows.length,itemBuilder:(ctx,i){final m=rows[i];final mine=m['sender_role']=='customer';return Align(alignment:mine?Alignment.centerRight:Alignment.centerLeft,child:Container(constraints:const BoxConstraints(maxWidth:290),margin:const EdgeInsets.only(bottom:8),padding:const EdgeInsets.all(11),decoration:BoxDecoration(color:mine?ZenzoraTheme.green.withValues(alpha:.10):const Color(0xFFF1F3F2),borderRadius:BorderRadius.circular(14)),child:Text(m['message']?.toString()??'',style:const TextStyle(fontSize:13))));});
+   })),
+   SafeArea(top:false,child:Padding(padding:const EdgeInsets.fromLTRB(12,8,12,12),child:Row(children:[Expanded(child:TextField(controller:controller,maxLines:3,minLines:1,decoration:const InputDecoration(hintText:'Message the store...',border:OutlineInputBorder(),contentPadding:EdgeInsets.symmetric(horizontal:13,vertical:11)))),const SizedBox(width:8),IconButton.filled(onPressed:sending?null:()async{final msg=controller.text.trim();if(msg.isEmpty)return;setSheet(()=>sending=true);try{await supabase.from('order_chat_messages').insert({'order_id':orderId,'vendor_id':vendorId,'customer_id':customerId,'sender_id':customerId,'sender_role':'customer','message':msg});controller.clear();}catch(e){if(ctx.mounted)ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text('Message not sent: $e')));}finally{if(ctx.mounted)setSheet(()=>sending=false);}},icon:sending?const SizedBox(width:18,height:18,child:CircularProgressIndicator(strokeWidth:2)):const Icon(Icons.send),style:IconButton.styleFrom(backgroundColor:ZenzoraTheme.green,foregroundColor:Colors.white))]))),
+  ])));
+ });
+ controller.dispose();
+}
+
 class ActivityScreen extends StatefulWidget{
  const ActivityScreen({super.key});
  @override State<ActivityScreen> createState()=>_ActivityScreenState();
@@ -852,6 +875,7 @@ class _ActivityScreenState extends State<ActivityScreen>{
      return Card(child:Padding(padding:const EdgeInsets.symmetric(vertical:8,horizontal:10),child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
       ListTile(contentPadding:EdgeInsets.zero,title:Text(r['order_number']??'Order',style:const TextStyle(fontWeight:FontWeight.w900)),
        subtitle:Text('${r['status']} • ${r['created_at']}'),trailing:Text(ngn(r['total']),style:const TextStyle(fontWeight:FontWeight.w900))),
+      Align(alignment:Alignment.centerRight,child:TextButton.icon(onPressed:()=>showCustomerOrderChat(context,r),icon:const Icon(Icons.chat_bubble_outline,color:ZenzoraTheme.green),label:const Text('Chat with store',style:TextStyle(color:ZenzoraTheme.green,fontWeight:FontWeight.w800)))),
       if(eligible)Align(alignment:Alignment.centerRight,child:TextButton.icon(
        onPressed:()=>_reportMissing(context,r),icon:const Icon(Icons.report_gmailerrorred_outlined,color:Colors.red),
        label:const Text('Report Missing Item',style:TextStyle(color:Colors.red,fontWeight:FontWeight.w800)),
