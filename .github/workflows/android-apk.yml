@@ -1,7 +1,7 @@
 name: Zenzora Customer Android APK
 on:
   push:
-    branches: [main]
+    branches: [main, feature/customer-premium-minimal-ui]
   pull_request:
     branches: [main]
   workflow_dispatch:
@@ -20,6 +20,19 @@ jobs:
         with:
           channel: stable
           cache: true
+      - name: Generate Android platform project
+        run: flutter create --platforms=android --org com.zenzora --project-name customer .
+      - name: Set Android app label and minimum SDK
+        run: |
+          sed -i 's/android:label="customer"/android:label="Zenzora"/' android/app/src/main/AndroidManifest.xml
+          python3 - <<'PY'
+          from pathlib import Path
+          for name in ['android/app/build.gradle.kts', 'android/app/build.gradle']:
+              p = Path(name)
+              if p.exists():
+                  s = p.read_text().replace('minSdk = flutter.minSdkVersion', 'minSdk = 23').replace('minSdkVersion flutter.minSdkVersion', 'minSdkVersion 23')
+                  p.write_text(s)
+          PY
       - name: Resolve dependencies
         run: flutter pub get
       - name: Analyze
