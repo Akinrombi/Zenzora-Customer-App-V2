@@ -22,6 +22,8 @@ jobs:
           cache: true
       - name: Generate Android platform project
         run: flutter create --platforms=android --org com.zenzora --project-name customer .
+      - name: Verify generated Android Gradle project
+        run: test -f android/app/build.gradle.kts || test -f android/app/build.gradle
       - name: Set Android app label and minimum SDK
         run: |
           sed -i 's/android:label="customer"/android:label="Zenzora"/' android/app/src/main/AndroidManifest.xml
