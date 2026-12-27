@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import '../../shared/widgets/premium_motion.dart';
@@ -81,10 +82,14 @@ class _SignInScreenState extends State<SignInScreen> {
         await auth.signInWithPassword(
           email: email.text.trim(),
           password: password.text,
-        );
+        ).timeout(const Duration(seconds: 25));
       }
     } on AuthException catch (error) {
       if (mounted) showError(error.message);
+    } on TimeoutException {
+      if (mounted) {
+        showError('Sign-in is taking too long. Check your internet connection and try again. Your account and password have not been changed.');
+      }
     } catch (_) {
       if (mounted) {
         showError('Could not complete sign-in. Check your connection and try again.');
@@ -100,12 +105,14 @@ class _SignInScreenState extends State<SignInScreen> {
       return;
     }
     try {
-      await Supabase.instance.client.auth.resetPasswordForEmail(email.text.trim());
+      await Supabase.instance.client.auth.resetPasswordForEmail(email.text.trim()).timeout(const Duration(seconds: 20));
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(content: Text('Password reset email requested.')),
         );
       }
+    } on TimeoutException {
+      if (mounted) showError('The request timed out. Check your internet connection and try again.');
     } catch (_) {
       if (mounted) showError('Could not send password reset email.');
     }
