@@ -79,6 +79,13 @@ class _SignInScreenState extends State<SignInScreen> {
               'Account created. Check your email if confirmation is required.');
         }
       } else {
+        // The sign-in screen is only shown when there is no active session.
+        // Clear any expired local-only auth state before starting a fresh login.
+        try {
+          await auth.signOut(scope: SignOutScope.local);
+        } catch (_) {
+          // A stale local token must not prevent a fresh password sign-in.
+        }
         await auth.signInWithPassword(
           email: email.text.trim(),
           password: password.text,
