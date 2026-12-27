@@ -1,4 +1,5 @@
 import 'dart:ui';
+import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'app.dart';
@@ -16,10 +17,17 @@ Future<void> main() async{
  FlutterError.onError=(details){FlutterError.presentError(details);_recordZenzoraError(details.exception,details.stack);};
  PlatformDispatcher.instance.onError=(error,stack){_recordZenzoraError(error,stack);return true;};
  var backendReady=false;
- try{await Supabase.initialize(url:supabaseUrl,publishableKey:supabaseKey);backendReady=true;}
- catch(error,stack){_recordZenzoraError('Supabase startup: $error',stack);}
- await PaymentMethodPreference.load();
- await AppThemePreference.load();
- await CustomerPushNotifications.initialize();
+ try{
+  await Supabase.initialize(url:supabaseUrl,publishableKey:supabaseKey).timeout(const Duration(seconds:12));
+  backendReady=true;
+ }catch(error,stack){_recordZenzoraError('Supabase startup: $error',stack);}
+ // Render the app before loading optional preferences or Firebase. These services
+ // must never keep Android on the native launch logo if a plugin is slow/unavailable.
  runApp(ZenzoraApp(backendReady:backendReady,errorState:zenzoraError));
+ unawaited(_initializeBackgroundServices());
+}
+Future<void> _initializeBackgroundServices() async{
+ try{await PaymentMethodPreference.load();}catch(error,stack){_recordZenzoraError('Payment preferences: $error',stack);}
+ try{await AppThemePreference.load();}catch(error,stack){_recordZenzoraError('Theme preferences: $error',stack);}
+ try{await CustomerPushNotifications.initialize();}catch(error,stack){_recordZenzoraError('Push notifications: $error',stack);}
 }
