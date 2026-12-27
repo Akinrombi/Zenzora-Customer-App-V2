@@ -36,7 +36,7 @@ jobs:
           ]
           for permission in permissions:
               if permission.split('"')[1] not in text:
-                  text = text.replace('<application', permission + '\\n<application', 1)
+                  text = text.replace('<application', permission + chr(10) + '<application', 1)
           manifest.write_text(text)
           for name in ['android/app/build.gradle.kts', 'android/app/build.gradle']:
               path = Path(name)
