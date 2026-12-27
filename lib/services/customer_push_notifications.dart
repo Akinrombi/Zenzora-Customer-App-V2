@@ -29,9 +29,18 @@ Future<void> customerFirebaseBackgroundHandler(RemoteMessage message) async {
 
 class CustomerPushNotifications {
   static bool _initialized = false;
+  static Future<void>? _initialization;
 
-  static Future<void> initialize() async {
-    if (kIsWeb || !Platform.isAndroid || _initialized) return;
+  static Future<void> initialize() {
+    if (kIsWeb || !Platform.isAndroid || _initialized) {
+      return Future<void>.value();
+    }
+    // Home can request registration at the same time startup initializes
+    // push. Share one initialization future to avoid duplicate Firebase apps.
+    return _initialization ??= _initialize();
+  }
+
+  static Future<void> _initialize() async {
     try {
       await Firebase.initializeApp(options: _androidFirebaseOptions);
       FirebaseMessaging.onBackgroundMessage(customerFirebaseBackgroundHandler);
@@ -54,6 +63,7 @@ class CustomerPushNotifications {
       );
       _initialized = true;
     } catch (error) {
+      _initialization = null;
       debugPrint('Zenzora Android push setup unavailable: $error');
     }
   }
