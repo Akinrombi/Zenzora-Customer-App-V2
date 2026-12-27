@@ -20,6 +20,32 @@ jobs:
         with:
           channel: stable
           cache: true
+      - name: Generate Android platform project
+        run: flutter create --platforms=android --org com.zenzora --project-name customer .
+      - name: Set Android label and Firebase minimum SDK
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          manifest = Path('android/app/src/main/AndroidManifest.xml')
+          text = manifest.read_text()
+          text = text.replace('android:label="customer"', 'android:label="Zenzora"')
+          permissions = [
+              '  <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />',
+              '  <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />',
+              '  <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />',
+          ]
+          for permission in permissions:
+              if permission.split('"')[1] not in text:
+                  text = text.replace('<application', permission + chr(10) + '<application', 1)
+          manifest.write_text(text)
+          for name in ['android/app/build.gradle.kts', 'android/app/build.gradle']:
+              path = Path(name)
+              if path.exists():
+                  value = path.read_text()
+                  value = value.replace('minSdk = flutter.minSdkVersion', 'minSdk = 23')
+                  value = value.replace('minSdkVersion flutter.minSdkVersion', 'minSdkVersion 23')
+                  path.write_text(value)
+          PY
       - name: Resolve dependencies
         run: flutter pub get
       - name: Analyze

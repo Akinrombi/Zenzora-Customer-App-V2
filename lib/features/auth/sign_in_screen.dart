@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import '../../shared/widgets/premium_motion.dart';
@@ -72,7 +73,7 @@ class _SignInScreenState extends State<SignInScreen> {
             'full_name': fullName.text.trim(),
             'phone': phone.text.trim(),
           },
-        );
+        ).timeout(const Duration(seconds: 25));
         if (mounted) {
           setState(() => message =
               'Account created. Check your email if confirmation is required.');
@@ -81,8 +82,10 @@ class _SignInScreenState extends State<SignInScreen> {
         await auth.signInWithPassword(
           email: email.text.trim(),
           password: password.text,
-        );
+        ).timeout(const Duration(seconds: 25));
       }
+    } on TimeoutException {
+      if (mounted) showError('Sign-in is taking too long. Check your connection and try again.');
     } on AuthException catch (error) {
       if (mounted) showError(error.message);
     } catch (_) {

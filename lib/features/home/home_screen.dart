@@ -72,7 +72,7 @@ class HomeTab extends StatefulWidget{
 class _HomeTabState extends State<HomeTab>{
  late Future<List<CustomerStore>> stores;late Future<String?> name;
  @override void initState(){super.initState();stores=CustomerData.stores();name=CustomerData.customerName();}
- @override Widget build(BuildContext context)=>RefreshIndicator(onRefresh:()async{setState(()=>stores=CustomerData.stores());await stores;},child:ListView(padding:const EdgeInsets.all(18),children:[
+ @override Widget build(BuildContext context)=>RefreshIndicator(onRefresh:()async{CustomerData.invalidateStoresCache();setState(()=>stores=CustomerData.stores());await stores;},child:ListView(padding:const EdgeInsets.all(18),children:[
   Row(children:[const Text('Zenzora',style:TextStyle(fontSize:24,fontWeight:FontWeight.w900)),const Spacer(),const Icon(Icons.location_on,color:ZenzoraTheme.green),const Text('Lagos'),_CartButton(onTap:()=>Navigator.push(context,MaterialPageRoute(builder:(_)=>const CartScreen())))]),
   const SizedBox(height:20),
   FutureBuilder<String?>(future:name,builder:(c,s)=>Text(s.data==null?'Hello there 👋':'Hello, ${s.data} 👋',style:const TextStyle(fontSize:27,fontWeight:FontWeight.w900))),
@@ -98,7 +98,7 @@ class _FoodTabState extends State<FoodTab>{
  final search=TextEditingController();String category='All',storeType='all';late Future<List<CustomerStore>> stores;
  @override void initState(){super.initState();stores=CustomerData.stores();}
  @override void dispose(){search.dispose();super.dispose();}
- void reload(){setState(()=>stores=CustomerData.stores(type:storeType));}
+ void reload(){CustomerData.invalidateStoresCache();setState(()=>stores=CustomerData.stores(type:storeType));}
  @override Widget build(BuildContext context)=>ListView(padding:const EdgeInsets.fromLTRB(18,18,18,140),children:[
  Row(children:[const Expanded(child:Text('Food & shops',style:TextStyle(fontSize:25,fontWeight:FontWeight.w900))),IconButton(onPressed:()=>Navigator.push(context,MaterialPageRoute(builder:(_)=>const CartScreen())),icon:const Icon(Icons.shopping_bag_outlined))]),
  TextField(controller:search,onChanged:(_)=>setState((){}),decoration:const InputDecoration(prefixIcon:Icon(Icons.search),hintText:'Search food, stores...')),

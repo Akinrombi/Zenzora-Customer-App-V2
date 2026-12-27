@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:ui';
 import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
@@ -18,8 +19,14 @@ Future<void> main() async{
  var backendReady=false;
  try{await Supabase.initialize(url:supabaseUrl,publishableKey:supabaseKey);backendReady=true;}
  catch(error,stack){_recordZenzoraError('Supabase startup: $error',stack);}
- await PaymentMethodPreference.load();
- await AppThemePreference.load();
- await CustomerPushNotifications.initialize();
  runApp(ZenzoraApp(backendReady:backendReady,errorState:zenzoraError));
+ // Do not hold the first Flutter frame while optional local preferences or
+ // push-notification services initialize. Authentication remains available.
+ unawaited(PaymentMethodPreference.load().catchError((Object error) {
+  debugPrint('Payment preference load failed: $error');
+ }));
+ unawaited(AppThemePreference.load().catchError((Object error) {
+  debugPrint('Theme preference load failed: $error');
+ }));
+ unawaited(CustomerPushNotifications.initialize());
 }
