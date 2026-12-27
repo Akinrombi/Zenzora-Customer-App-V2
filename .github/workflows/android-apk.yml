@@ -1,7 +1,7 @@
 name: Zenzora Customer Android APK
 on:
   push:
-    branches: [main, feature/customer-premium-minimal-ui]
+    branches: [main, feature/customer-premium-minimal-ui, build/second-customer-app-2026-12-27]
   pull_request:
     branches: [main]
   workflow_dispatch:
