@@ -59,7 +59,9 @@ class CustomerPushNotifications {
   }
 
   static Future<void> registerForUser() async {
-    if (!_initialized || kIsWeb || !Platform.isAndroid) return;
+    if (kIsWeb || !Platform.isAndroid) return;
+    await initialize();
+    if (!_initialized) return;
     final user = Supabase.instance.client.auth.currentUser;
     if (user == null) return;
     try {
