@@ -27,7 +27,13 @@ class CustomerStore {
 }
 
 class CustomerData {
+  // Home and Food tabs share one in-flight store request instead of issuing
+  // duplicate vendor/menu/review queries during the same app launch.
+  static final Map<String, Future<List<CustomerStore>>> _storeRequests = {};
+
   static String get userId => supabase.auth.currentUser!.id;
+
+  static void invalidateStoresCache() => _storeRequests.clear();
 
   static Future<String?> customerName() async {
     final user = supabase.auth.currentUser;
@@ -45,6 +51,20 @@ class CustomerData {
   }
 
   static Future<List<CustomerStore>> stores({String? type}) async {
+    final key = type ?? 'all';
+    final existing = _storeRequests[key];
+    if (existing != null) return existing;
+    final request = _loadStores(type: type);
+    _storeRequests[key] = request;
+    try {
+      return await request;
+    } catch (_) {
+      _storeRequests.remove(key);
+      rethrow;
+    }
+  }
+
+  static Future<List<CustomerStore>> _loadStores({String? type}) async {
     final rows = await supabase.from('customer_vendors')
         .select('id,store_name,address,is_open,accepting_orders,store_logo_url,store_type')
         .eq('accepting_orders', true)
