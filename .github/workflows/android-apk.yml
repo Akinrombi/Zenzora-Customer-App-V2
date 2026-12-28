@@ -1,9 +1,9 @@
 name: Zenzora Customer Android APK
 on:
   push:
-    branches: [main, feature/customer-premium-minimal-ui, build/second-customer-app-2026-12-27]
+    branches: [main, feature/customer-premium-minimal-ui, build/second-customer-app-2026-12-27, security/customer-minimum-android-permissions]
   pull_request:
-    branches: [main]
+    branches: [main, feature/customer-premium-minimal-ui]
   workflow_dispatch:
 permissions:
   contents: read
@@ -35,7 +35,7 @@ jobs:
                   s = p.read_text().replace('minSdk = flutter.minSdkVersion', 'minSdk = 23').replace('minSdkVersion flutter.minSdkVersion', 'minSdkVersion 23')
                   p.write_text(s)
           PY
-      - name: Configure Android location, media, microphone and notification permissions
+      - name: Configure minimum Android runtime permissions
         run: |
           python3 - <<'PY'
           from pathlib import Path
@@ -47,19 +47,25 @@ jobs:
               '    <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />',
               '    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />',
               '    <uses-permission android:name="android.permission.VIBRATE" />',
-              '    <uses-permission android:name="android.permission.RECORD_AUDIO" />',
-              '    <uses-permission android:name="android.permission.READ_MEDIA_IMAGES" />',
-              '    <uses-permission android:name="android.permission.READ_MEDIA_VIDEO" />',
-              '    <uses-permission android:name="android.permission.READ_MEDIA_AUDIO" />',
-              '    <uses-permission android:name="android.permission.READ_MEDIA_VISUAL_USER_SELECTED" />',
-              '    <uses-permission android:name="android.permission.READ_EXTERNAL_STORAGE" android:maxSdkVersion="32" />',
           ]
+          if marker not in s:
+              raise SystemExit('AndroidManifest.xml is missing the application tag')
           missing = [line for line in permissions if line.split('android:name="')[1].split('"')[0] not in s]
           if missing:
-              if marker not in s:
-                  raise SystemExit('AndroidManifest.xml is missing the application tag')
               s = s.replace(marker, '\\n'.join(missing) + '\\n    ' + marker, 1)
-              p.write_text(s)
+          forbidden = [
+              'android.permission.RECORD_AUDIO',
+              'android.permission.READ_MEDIA_IMAGES',
+              'android.permission.READ_MEDIA_VIDEO',
+              'android.permission.READ_MEDIA_AUDIO',
+              'android.permission.READ_MEDIA_VISUAL_USER_SELECTED',
+              'android.permission.READ_EXTERNAL_STORAGE',
+              'android.permission.MANAGE_EXTERNAL_STORAGE',
+          ]
+          remaining = [name for name in forbidden if name in s]
+          if remaining:
+              raise SystemExit('Unexpected broad media/microphone permission(s): ' + ', '.join(remaining))
+          p.write_text(s)
           PY
       - name: Resolve dependencies
         run: flutter pub get
